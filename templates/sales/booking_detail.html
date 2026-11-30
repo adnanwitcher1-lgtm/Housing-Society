@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}{{ booking.reference }} - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">{{ booking.reference }} &mdash; Plot {{ booking.plot.plot_number }} <span class="chip {{ booking.status }}">{{ booking.get_status_display }}</span></h2>
+      <span class="muted">
+        <a href="{% url 'sales:customer_detail' booking.customer.pk %}" style="color:var(--green);font-weight:600;">{{ booking.customer.full_name }}</a>
+        &bull; {{ booking.plot.size_label }} &bull; {{ booking.plot.block.phase.name }} ({{ booking.plot.block.name }}) &bull; booked {{ booking.booking_date }}
+      </span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn ghost" href="{% url 'sales:booking_list' %}">&larr; Bookings</a>
+      <a class="btn ghost" href="{% url 'sales:booking_print' booking.pk %}" target="_blank">Print booking form</a>
+      <a class="btn ghost" href="{% url 'sales:installment_statement' booking.pk %}" target="_blank">Installment statement</a>
+    </div>
+  </div>
+
+  <div class="grid c4">
+    <div class="card kpi"><small>Net price</small><div class="num" style="font-size:22px;">{{ booking.net_price|money }}</div>{% if booking.discount %}<span class="muted">After {{ booking.discount|money }} discount</span>{% endif %}</div>
+    <div class="card kpi"><small>Paid so far</small><div class="num" style="font-size:22px;color:var(--green);">{{ booking.total_paid|money }}</div><span class="muted">{{ booking.paid_percent }}% of price</span></div>
+    <div class="card kpi"><small>Remaining balance</small><div class="num" style="font-size:22px;">{{ booking.balance|money }}</div></div>
+    <div class="card kpi">
+      <small>Next due</small>
+      {% if next_due %}
+      <div class="num" style="font-size:22px;">{{ next_due.amount_due|money }}</div><span class="muted">#{{ next_due.number }} on {{ next_due.due_date }}</span>
+      {% else %}<div class="num" style="font-size:22px;">-</div><span class="muted">Nothing pending</span>{% endif %}
+    </div>
+  </div>
+  <div class="progress"><span style="width:{{ booking.paid_percent }}%"></span></div>
+  {% if overdue_count %}<p style="color:var(--red);font-weight:600;margin:8px 0 0;">{{ overdue_count }} installment(s) overdue &mdash; late fees so far: {{ late_fee_total|money }}</p>{% endif %}
+  {% if booking.status == 'cancelled' %}<p class="muted">Cancelled {{ booking.cancelled_at|date:"d M Y" }}{% if booking.cancel_reason %}: {{ booking.cancel_reason }}{% endif %}</p>{% endif %}
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin-top:0;">Payment plan &mdash; {{ booking.get_plan_type_display }}</h3>
+  <p class="muted" style="margin-top:0;">
+    Booking amount {{ booking.booking_amount|money }} + down payment {{ booking.down_payment|money }} paid at confirmation.
+  </p>
+  <table class="t">
+    <thead><tr><th>#</th><th>Invoice</th><th>Due date</th><th class="num">Amount</th><th class="num">Late fee</th><th>Status</th><th class="num">Payment</th></tr></thead>
+    <tbody>
+    {% for i in installments %}
+      <tr>
+        <td>{{ i.number }} of {{ installments|length }}</td>
+        <td>{{ i.invoice_no }}</td>
+        <td>{{ i.due_date }}</td>
+        <td class="num">{{ i.amount|money }}</td>
+        <td class="num">{% if i.late_fee %}{{ i.late_fee|money }}{% else %}-{% endif %}</td>
+        <td><span class="chip {{ i.css_class }}">{{ i.display_status }}</span></td>
+        <td class="num">
+          {% if i.status == 'paid' %}
+            {% for p in i.payments.all %}{% if p.status == 'verified' %}<a class="btn ghost" href="{% url 'sales:receipt_pdf' p.pk %}" target="_blank">Receipt</a>{% endif %}{% endfor %}
+          {% elif i.status == 'pending' and booking.status == 'confirmed' and user|can:"payments_record" %}
+            <a class="btn" href="{% url 'sales:payment_record' i.pk %}?next={{ request.path }}">Record payment</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted">This booking has no installments (paid in full at booking).</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if booking.status == 'confirmed' and user|can:"bookings_manage" %}
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin-top:0;">Cancel booking</h3>
+  <form method="post" action="{% url 'sales:booking_cancel' booking.pk %}" onsubmit="return confirm('Cancel this booking? The plot will become available again.');" style="display:flex;gap:10px;flex-wrap:wrap;">
+    {% csrf_token %}
+    <input class="input" type="text" name="reason" placeholder="Reason (optional)" style="max-width:360px;">
+    <button class="btn" type="submit" style="background:var(--red);">Cancel booking</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

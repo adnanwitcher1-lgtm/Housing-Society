@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Follow-ups - Azan Villas CRM{% endblock %}
+{% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
+{% block content %}
+<div class="toolbar" style="margin-bottom:14px;">
+  <div><h2 style="margin:0 0 4px;">Follow-ups &amp; site visits</h2><span class="muted">What needs a call or a visit today.</span></div>
+  <a class="btn ghost" href="{% url 'crm:lead_list' %}">&larr; All leads</a>
+</div>
+<div class="split">
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <h3 style="margin-top:0;color:var(--red);">Overdue ({{ overdue|length }})</h3>
+      {% for f in overdue %}{% include "crm/_fu_row.html" with f=f late=True %}{% empty %}<div class="muted">Nothing overdue.</div>{% endfor %}
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <h3 style="margin-top:0;">Today ({{ today|length }})</h3>
+      {% for f in today %}{% include "crm/_fu_row.html" with f=f %}{% empty %}<div class="muted">Nothing left for today.</div>{% endfor %}
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Later</h3>
+      {% for f in later %}{% include "crm/_fu_row.html" with f=f %}{% empty %}<div class="muted">No upcoming follow-ups.</div>{% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0;">Upcoming site visits</h3>
+    {% for v in visits %}
+      <div class="fu-row"><span><a href="{% url 'crm:lead_detail' v.lead.pk %}" style="color:var(--green);font-weight:600;">{{ v.lead.name }}</a><br><small class="muted">{{ v.scheduled_at|date:"d M, H:i" }}{% if v.plot %} &bull; Plot {{ v.plot.plot_number }}{% endif %}</small></span></div>
+    {% empty %}<div class="muted">No visits scheduled.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

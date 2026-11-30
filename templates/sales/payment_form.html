@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load pkr %}
+{% block title %}Record payment - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;">
+  <h2 style="margin-top:0;">Record payment</h2>
+  <dl class="details" style="grid-template-columns:150px 1fr;margin-bottom:20px;">
+    <dt>Customer</dt><dd>{{ item.booking.customer.full_name }}</dd>
+    <dt>Plot</dt><dd>{{ item.booking.plot.plot_number }} ({{ item.booking.plot.size_label }})</dd>
+    <dt>Installment</dt><dd>#{{ item.number }} of {{ item.booking.num_installments }} &mdash; due {{ item.due_date }}</dd>
+    <dt>Installment amount</dt><dd>{{ item.amount|money }}</dd>
+    {% if item.late_fee %}<dt>Late fee</dt><dd style="color:var(--red);">{{ item.late_fee|money }}</dd>{% endif %}
+    <dt>Amount to collect</dt><dd style="font-size:20px;color:var(--green);">{{ item.amount_due|money }}</dd>
+  </dl>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="form-row">
+      <label for="method">Payment method</label>
+      <select id="method" name="method" class="input">
+        {% for value, label in methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-row" id="ref-row">
+      <label for="reference">Reference / transaction / cheque number</label>
+      <input id="reference" name="reference" class="input" type="text" maxlength="80">
+      <small class="muted">Not required for cash.</small>
+    </div>
+    <button class="btn" type="submit">Collect {{ item.amount_due|money }}</button>
+    <a class="btn ghost" href="{% if next %}{{ next }}{% else %}{% url 'sales:payment_list' %}{% endif %}">Cancel</a>
+  </form>
+</div>
+<script>
+  (function () {
+    var method = document.getElementById('method'), row = document.getElementById('ref-row');
+    function sync() { row.style.display = method.value === 'cash' ? 'none' : ''; }
+    method.addEventListener('change', sync); sync();
+  })();
+</script>
+{% endblock %}

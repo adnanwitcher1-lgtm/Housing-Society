@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Maintenance expenses - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>Maintenance collected</small><b style="color:var(--green);">{{ collected|money }}</b></div>
+  <div class="stat"><small>Spent</small><b style="color:var(--orange);">{{ spent|money }}</b></div>
+  <div class="stat"><small>Net</small><b style="color:{% if net < 0 %}var(--red){% else %}var(--green){% endif %};">{{ net|money }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Maintenance expenses &amp; fund</h2>
+      <span class="muted">Electricity, water, sewerage, street lights, parks, garbage and repairs.</span>
+    </div>
+    <a class="btn ghost" href="{% url 'operations:maintenance_list' %}">&larr; Bills</a>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="month" name="month" value="{{ month_value }}" style="width:auto;">
+    <a class="btn ghost sm" href="?month=all">All months</a>
+    <button class="btn ghost" type="submit">Show</button>
+  </form>
+  {% if breakdown %}
+  <table class="t" style="max-width:420px;margin-bottom:18px;">
+    <tbody>{% for label, total in breakdown %}<tr><td>{{ label }}</td><td class="num">{{ total|money }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  <table class="t">
+    <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Vendor</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+    {% for e in expenses %}
+      <tr><td>{{ e.spent_on|date:"d M Y" }}</td><td>{{ e.get_category_display }}</td>
+          <td>{{ e.description }}{% if e.reference %}<br><small class="muted">{{ e.reference }}</small>{% endif %}</td>
+          <td>{{ e.vendor|default:"-" }}</td><td class="num">{{ e.amount|money }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">No expenses for this selection.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can_manage and form %}
+<div class="card" style="margin-top:20px;max-width:760px;">
+  <h3 style="margin-top:0;">Record an expense</h3>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="two-col">
+      <div class="form-row"><label>{{ form.category.label }}</label>{{ form.category }}{{ form.category.errors }}</div>
+      <div class="form-row"><label>{{ form.amount.label }} (PKR)</label>{{ form.amount }}{{ form.amount.errors }}</div>
+      <div class="form-row"><label>{{ form.description.label }}</label>{{ form.description }}{{ form.description.errors }}</div>
+      <div class="form-row"><label>{{ form.spent_on.label }}</label>{{ form.spent_on }}{{ form.spent_on.errors }}</div>
+      <div class="form-row"><label>{{ form.vendor.label }}</label>{{ form.vendor }}{{ form.vendor.errors }}</div>
+      <div class="form-row"><label>{{ form.reference.label }}</label>{{ form.reference }}{{ form.reference.errors }}</div>
+    </div>
+    <button class="btn" type="submit">Save expense</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

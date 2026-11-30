@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Journal entries - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Journal entries</h2><span class="muted">Every transaction in the books. Entries are corrected by reversing them, never by deleting.</span></div>
+    <a class="btn ghost" href="{% url 'finance:home' %}">&larr; Finance</a>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="date" name="from" value="{{ d_from|date:'Y-m-d' }}" style="width:auto;">
+    <input class="input" type="date" name="to" value="{{ d_to|date:'Y-m-d' }}" style="width:auto;">
+    <select name="account" style="width:auto;">
+      <option value="">All accounts</option>
+      {% for a in accounts %}<option value="{{ a.pk }}" {% if account_id == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.label }}</option>{% endfor %}
+    </select>
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Description, party or reference">
+    <button class="btn ghost" type="submit">Filter</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Entry</th><th>Date</th><th>Type</th><th>Description</th><th class="num">Amount</th><th></th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr>
+        <td><a href="{% url 'finance:entry' e.pk %}"><b>{{ e.number }}</b></a></td>
+        <td>{{ e.date|date:"d M Y" }}</td>
+        <td>{{ e.get_voucher_display }}</td>
+        <td>{{ e.memo }}{% if e.party %}<br><small class="muted">{{ e.party }}{% if e.reference %} &bull; {{ e.reference }}{% endif %}</small>{% endif %}</td>
+        <td class="num">{{ e.total|money }}</td>
+        <td>{% if e.reversed_flag %}<span class="chip reversed">Reversed</span>{% elif e.is_reversal %}<span class="chip reversed">Reversal</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No entries for this selection.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

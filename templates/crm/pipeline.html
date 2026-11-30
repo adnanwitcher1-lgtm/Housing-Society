@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load perms pkr %}
+{% block title %}Pipeline - Azan Villas CRM{% endblock %}
+{% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
+{% block content %}
+<div class="toolbar" style="margin-bottom:14px;">
+  <div><h2 style="margin:0 0 4px;">Pipeline board</h2><span class="muted">New &rarr; Contacted &rarr; Site visit &rarr; Negotiation &rarr; Won. Open a lead to move it to the next stage.</span></div>
+  <div class="quick"><a class="btn ghost" href="{% url 'crm:lead_list' %}">List view</a>{% if user|can:"crm_manage" %}<a class="btn" href="{% url 'crm:lead_create' %}">+ New lead</a>{% endif %}</div>
+</div>
+<div class="board">
+  {% for col in columns %}
+  <div class="col">
+    <h4><span>{{ col.label }}</span><span>{{ col.count }}</span></h4>
+    {% for l in col.leads %}
+      <a class="lead-card" href="{% url 'crm:lead_detail' l.pk %}">
+        <b>{{ l.name }}</b>
+        <small>{{ l.get_source_display }} &bull; {% if l.assigned_to %}{{ l.assigned_to.get_full_name|default:l.assigned_to.username }}{% else %}Unassigned{% endif %}</small>
+        <span class="chip {{ l.temperature }}" style="margin-top:6px;">{{ l.get_temperature_display }}</span>
+        {% if l.budget %}<small>Budget {{ l.budget|money }}</small>{% endif %}
+      </a>
+    {% empty %}<div class="muted" style="font-size:13px;">No leads</div>{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

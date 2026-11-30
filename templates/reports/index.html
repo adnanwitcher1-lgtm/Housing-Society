@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Reports - Azan Villas{% endblock %}
+{% block content %}
+<h2 style="margin:0 0 4px;">Reports &amp; Analytics</h2>
+<p class="muted" style="margin:0 0 16px;">Pick a report. Every report can be downloaded as Excel.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;">
+  {% for key, r in reports %}
+  <a class="card" href="{% url 'reports:report' key %}" style="display:block;">
+    <h3 style="margin:0 0 6px;">{{ r.title }}</h3>
+    <span class="muted">{{ r.desc }}</span>
+  </a>
+  {% empty %}
+  <div class="card muted">No reports are available for your role.</div>
+  {% endfor %}
+</div>
+{% endblock %}

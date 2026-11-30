@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - Reports{% endblock %}
+{% block extra_head %}
+<style>
+  .rp { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .rp th, .rp td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  .rp th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .rp tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="toolbar" style="margin-bottom:14px;">
+  <div><h2 style="margin:0 0 4px;">{{ title }}</h2><span class="muted">{{ subtitle }}</span></div>
+  <a class="btn ghost" href="{% url 'reports:index' %}">&larr; All reports</a>
+</div>
+<div class="card" style="margin-bottom:16px;">
+  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+    {% if uses_dates %}
+    <label>From<br><input type="date" name="from" value="{{ d_from|date:'Y-m-d' }}"></label>
+    <label>To<br><input type="date" name="to" value="{{ d_to|date:'Y-m-d' }}"></label>
+    <button class="btn" type="submit">Apply</button>
+        <a class="btn ghost" href="?from={{ today|date:'Y-m-d' }}&amp;to={{ today|date:'Y-m-d' }}">Today</a>
+    {% endif %}
+    <a class="btn ghost" href="{% url 'reports:export' key %}{% if uses_dates %}?from={{ d_from|date:'Y-m-d' }}&amp;to={{ d_to|date:'Y-m-d' }}{% endif %}">Download Excel</a>
+  </form>
+</div>
+<div class="card" style="overflow-x:auto;">
+  <table class="rp">
+    <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+      {% empty %}<tr><td colspan="{{ headers|length }}" class="muted">No data for this selection.</td></tr>{% endfor %}
+    </tbody>
+    {% if footer %}<tfoot><tr>{% for cell in footer %}<td>{{ cell }}</td>{% endfor %}</tr></tfoot>{% endif %}
+  </table>
+</div>
+{% endblock %}

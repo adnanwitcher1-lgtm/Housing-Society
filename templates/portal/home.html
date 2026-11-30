@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Resident Portal - Azan Villas ERP{% endblock %}
+{% block extra_head %}
+<style>
+  .prop { background: linear-gradient(160deg, #363435, #6b3a18); color: #fff; border-radius: 18px; padding: 22px; }
+  .prop small { color: #fed7aa; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
+  .prop h3 { margin: 6px 0 2px; font-size: 24px; }
+  .prop .row { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; color: #fdeadc; }
+  .prop .row b { color: #fff; }
+  .prop .progress { background: rgba(255,255,255,.2); }
+  .prop .progress > span { background: #f58634; }
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 20px; margin-top: 20px; }
+  .triple { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 20px; }
+  .note { border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: #f1f5f9; }
+  .note.hl { background: #fffbeb; border: 1px solid #fde68a; }
+  .note b { display: block; margin-bottom: 2px; }
+  .mini { font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+  details.payform { display: inline-block; text-align: left; }
+  details.payform summary { list-style: none; cursor: pointer; }
+  details.payform summary::-webkit-details-marker { display: none; }
+  @media (max-width: 720px) {
+    table.t.inst { display: block; overflow: visible; background: none; }
+    table.t.inst thead { display: none; }
+    table.t.inst tbody { display: block; }
+    table.t.inst tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    table.t.inst td { display: block; padding: 0; border: 0; white-space: normal; background: none; box-shadow: none; position: static !important; }
+    table.t.inst td:nth-child(1) { grid-column: 1; grid-row: 1; font-weight: 600; }
+    table.t.inst td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
+    table.t.inst td:nth-child(2) { grid-column: 1; grid-row: 2; }
+    table.t.inst td:nth-child(3) { grid-column: 2; grid-row: 2; text-align: right; }
+    table.t.inst td:nth-child(2)::before { content: "Due "; color: var(--muted); }
+    table.t.inst td.act { grid-column: 1 / -1; grid-row: 3; text-align: left; margin-top: 6px; }
+    table.t.inst td.act:empty { display: none; }
+    table.t.inst td.act .btn, details.payform { display: block; width: 100%; text-align: center; box-sizing: border-box; }
+    details.payform .box { position: static !important; width: auto !important; margin-top: 8px; box-shadow: none; text-align: left; }
+  }
+  details.payform .box { position: absolute; right: 24px; z-index: 5; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; width: 280px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+{% if previewing %}
+<div class="msg" style="background:#fffbeb;color:#92400e;">Preview mode: you are viewing {{ customer.full_name }}'s portal. Forms can only be submitted from a resident account. <a href="{% url 'portal:home' %}" style="text-decoration:underline;">Change customer</a></div>
+{% endif %}
+
+<div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+  <div class="logo" style="width:52px;height:52px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);display:grid;place-items:center;font-weight:700;">{{ customer.full_name|slice:":2"|upper }}</div>
+  <div>
+    <h2 style="margin:0;">{{ customer.full_name }}</h2>
+    <span class="muted">CNIC: {{ customer.cnic }} &bull; Phone: {{ customer.phone }} &bull; Customer / Resident Self-Service Portal</span>
+  </div>
+</div>
+
+{% for prop in properties %}
+{% with b=prop.booking %}
+<div class="layout">
+  <div class="prop">
+    <small>My property</small>
+    <h3>Plot {{ b.plot.plot_number }} ({{ b.plot.size_label }})</h3>
+    <div style="color:#fed7aa;font-size:14px;">{{ b.plot.block.phase.name }}, {{ b.plot.block.name }} &bull; {{ b.plot.block.phase.society.name }}</div>
+    <div class="row"><span>Total plot price</span><b>{{ b.net_price|money }}</b></div>
+    <div class="row"><span>Total paid to date</span><b>{{ b.total_paid|money }} ({{ b.paid_percent }}%)</b></div>
+    <div class="row"><span>Remaining balance</span><b>{{ b.balance|money }}</b></div>
+    <div class="progress"><span style="width:{{ b.paid_percent }}%"></span></div>
+    <div style="font-size:12px;color:#fed7aa;">{{ b.paid_percent }}% paid</div>
+    <div style="margin-top:14px;"><a class="btn" style="background:#fff;color:var(--green-dark);" href="{% url 'sales:booking_print' b.pk %}" target="_blank">Booking form (print)</a></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">My installment schedule &amp; receipts</h3>
+    <p class="muted" style="margin-top:0;">Online payments are checked by the office before they show as paid.</p>
+    <table class="t inst">
+      <thead><tr><th>Installment</th><th>Due date</th><th class="num">Amount</th><th>Status</th><th class="num"></th></tr></thead>
+      <tbody>
+      {% for i in prop.installments %}
+        <tr>
+          <td data-label="Installment">#{{ i.number }} of {{ prop.installments|length }}<br><small class="muted">{{ i.invoice_no }}</small></td>
+          <td data-label="Due">{{ i.due_date }}</td>
+          <td class="num" data-label="Amount">{% if i.status == 'pending' %}{{ i.amount_due|money }}{% if i.late_fee %}<br><small style="color:var(--red);">incl. {{ i.late_fee|money }} late fee</small>{% endif %}{% else %}{{ i.amount|money }}{% endif %}</td>
+          <td data-label="Status">{% if i.awaiting %}<span class="chip pending">Verifying</span>{% else %}<span class="chip {{ i.css_class }}">{{ i.display_status }}</span>{% endif %}</td>
+          <td class="num act" style="position:relative;">
+            {% if i.receipt %}
+              <a class="btn ghost" href="{% url 'sales:receipt_pdf' i.receipt.pk %}" target="_blank">Receipt</a>
+            {% elif i.status == 'pending' and not i.awaiting and not previewing %}
+              <details class="payform">
+                <summary class="btn">Pay online</summary>
+                <div class="box">
+                  <form method="post" action="{% url 'portal:pay' i.pk %}">
+                    {% csrf_token %}
+                    <div class="form-row"><label>Transaction ID / reference</label><input class="input" name="reference" required maxlength="80" placeholder="e.g. JazzCash TID"></div>
+                    <small class="muted" style="display:block;margin-bottom:8px;">First send {{ i.amount_due|money }} from your bank / JazzCash / Easypaisa, then enter the transaction ID here.</small>
+                    <button class="btn" type="submit">Submit payment</button>
+                  </form>
+                </div>
+              </details>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endwith %}
+{% empty %}
+<div class="card" style="margin-top:20px;">You have no confirmed booking yet.</div>
+{% endfor %}
+
+<div class="triple">
+  <div class="card">
+    <h3 style="margin-top:0;">Submit maintenance complaint</h3>
+    {% if previewing %}<p class="muted">Disabled in preview mode.</p>{% else %}
+    <form method="post" action="{% url 'portal:complaint_create' %}">
+      {% csrf_token %}
+      {% if plot_choices|length > 1 %}
+      <div class="form-row"><label>Plot</label><select name="plot" class="input">{% for id, number in plot_choices %}<option value="{{ id }}">{{ number }}</option>{% endfor %}</select></div>
+      {% endif %}
+      <div class="form-row">{{ complaint_form.category }}</div>
+      <div class="form-row">{{ complaint_form.description }}</div>
+      <button class="btn dark" type="submit" style="width:100%;">Submit ticket</button>
+    </form>
+    {% endif %}
+    <h4 style="margin:18px 0 6px;">My recent tickets</h4>
+    {% for c in complaints %}
+      <div class="mini"><span>{{ c.ticket_no }} &bull; {{ c.get_category_display }}</span><span class="chip {% if c.status == 'resolved' %}paid{% else %}pending{% endif %}">{{ c.get_status_display }}</span></div>
+    {% empty %}<div class="muted" style="font-size:13px;">No tickets yet.</div>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Pre-approve visitor gate pass</h3>
+    <p class="muted" style="margin-top:0;">Tell the guard in advance so your guest can enter smoothly.</p>
+    {% if previewing %}<p class="muted">Disabled in preview mode.</p>{% else %}
+    <form method="post" action="{% url 'portal:gate_pass_create' %}">
+      {% csrf_token %}
+      <div class="form-row"><label>Guest name</label>{{ gate_pass_form.guest_name }}</div>
+      <div class="form-row"><label>Vehicle number (optional)</label>{{ gate_pass_form.vehicle_no }}</div>
+      <div class="form-row"><label>Visit date</label>{{ gate_pass_form.visit_date }}</div>
+      <button class="btn" type="submit" style="width:100%;">Send gate pass to security</button>
+    </form>
+    {% endif %}
+    <h4 style="margin:18px 0 6px;">My recent passes</h4>
+    {% for g in gate_passes %}
+      <div class="mini"><span>{{ g.guest_name }} &bull; {{ g.visit_date }}</span><span class="chip {% if g.status == 'cancelled' %}cancelled{% else %}confirmed{% endif %}">{{ g.get_status_display }}</span></div>
+    {% empty %}<div class="muted" style="font-size:13px;">No passes yet.</div>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Society announcements</h3>
+    {% for a in announcements %}
+      <div class="note {% if a.highlight %}hl{% endif %}"><b>{{ a.title }}</b>{{ a.body }}</div>
+    {% empty %}<div class="muted">No announcements yet.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

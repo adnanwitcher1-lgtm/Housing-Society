@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}New voucher - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+  <h2 style="margin-top:0;">New voucher</h2>
+  <p class="muted" style="margin-top:0;">
+    <b>Receipt:</b> money comes in (account = income, or Society Fund for the opening balance).
+    <b>Payment:</b> money goes out (account = salaries, electricity, vendor, ...).
+    <b>Transfer:</b> account = destination cash/bank, cash/bank account = source.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="two-col">
+      <div class="form-row"><label>{{ form.kind.label }}</label>{{ form.kind }}{{ form.kind.errors }}</div>
+      <div class="form-row"><label>{{ form.date.label }}</label>{{ form.date }}{{ form.date.errors }}</div>
+      <div class="form-row"><label>{{ form.account.label }}</label>{{ form.account }}{{ form.account.errors }}</div>
+      <div class="form-row"><label>{{ form.money_account.label }}</label>{{ form.money_account }}{{ form.money_account.errors }}</div>
+      <div class="form-row"><label>{{ form.amount.label }}</label>{{ form.amount }}{{ form.amount.errors }}</div>
+      <div class="form-row"><label>{{ form.memo.label }}</label>{{ form.memo }}{{ form.memo.errors }}</div>
+      <div class="form-row"><label>{{ form.party.label }}</label>{{ form.party }}{{ form.party.errors }}</div>
+      <div class="form-row"><label>{{ form.reference.label }}</label>{{ form.reference }}{{ form.reference.errors }}</div>
+    </div>
+    <button class="btn" type="submit">Post voucher</button>
+    <a class="btn ghost" href="{% url 'finance:home' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

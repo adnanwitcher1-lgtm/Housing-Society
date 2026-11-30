@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Chat with {{ lead.name }} - Azan Villas CRM{% endblock %}
+{% block extra_head %}{% include "crm/_style.html" %}
+<style>
+  .thread { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 6px 2px; }
+  .bubble { max-width: 75%; padding: 9px 12px; border-radius: 14px; font-size: 14px; white-space: pre-wrap; }
+  .bubble small { display: block; opacity: .7; margin-top: 4px; font-size: 11px; }
+  .bubble.in { align-self: flex-start; background: #f1f5f9; }
+  .bubble.out { align-self: flex-end; background: var(--green-soft); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">{{ lead.name }} <span class="chip {% if lead.wa_handover %}contacted{% else %}won{% endif %}">{% if lead.wa_handover %}Person{% else %}AI{% endif %}</span></h2>
+      <span class="muted">{{ lead.phone }} &bull; <a href="{% url 'crm:lead_detail' lead.pk %}">Open lead {{ lead.reference }}</a></span>
+    </div>
+    <div class="quick">
+      {% if can_manage %}
+      <form method="post" action="{% url 'crm:chat_mode' lead.pk %}">
+        {% csrf_token %}
+        {% if lead.wa_handover %}
+        <button class="btn ghost" type="submit" name="mode" value="ai">Give back to AI</button>
+        {% else %}
+        <button class="btn ghost" type="submit" name="mode" value="human">Take over (pause AI)</button>
+        {% endif %}
+      </form>
+      {% endif %}
+      <a class="btn ghost" href="{% url 'crm:inbox' %}">&larr; Inbox</a>
+    </div>
+  </div>
+  <div class="thread" id="thread">
+    {% for m in thread %}
+    <div class="bubble {% if m.incoming %}in{% else %}out{% endif %}">{{ m.body }}<small>{{ m.who }} &bull; {{ m.at|date:"d M, H:i" }}</small></div>
+    {% empty %}<div class="muted">No messages yet.</div>{% endfor %}
+  </div>
+  {% if can_manage %}
+  <form method="post" action="{% url 'crm:chat_reply' lead.pk %}" style="margin-top:14px;">
+    {% csrf_token %}
+    {% if not window_open %}
+    <p class="muted" style="margin:0 0 8px;">The 24-hour WhatsApp window has closed, so a free reply cannot be sent. Please call the customer.</p>
+    {% endif %}
+    <div class="form-row"><textarea class="input" name="text" rows="2" maxlength="380" placeholder="Type your reply (sending it pauses the AI for this chat)"></textarea></div>
+    <button class="btn" type="submit">Send on WhatsApp</button>
+  </form>
+  {% endif %}
+</div>
+<script>var t = document.getElementById("thread"); if (t) { t.scrollTop = t.scrollHeight; }</script>
+{% endblock %}

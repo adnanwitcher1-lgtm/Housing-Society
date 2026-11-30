@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card" style="max-width:860px;">
+  <h2 style="margin-top:0;">{{ title }}</h2>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <h3 class="section-title">Personal details</h3>
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>{{ form.full_name }}{{ form.full_name.errors }}</div>
+      <div class="form-row"><label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>{{ form.phone }}{{ form.phone.errors }}</div>
+      <div class="form-row"><label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>{{ form.email }}{{ form.email.errors }}</div>
+      <div class="form-row"><label for="{{ form.cnic.id_for_label }}">{{ form.cnic.label }}</label>{{ form.cnic }}<small class="muted">{{ form.cnic.help_text }}</small>{{ form.cnic.errors }}</div>
+    </div>
+    <div class="form-row"><label for="{{ form.address.id_for_label }}">{{ form.address.label }}</label>{{ form.address }}{{ form.address.errors }}</div>
+
+    <h3 class="section-title">Documents</h3>
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.cnic_document.id_for_label }}">{{ form.cnic_document.label }}</label>{{ form.cnic_document }}{{ form.cnic_document.errors }}</div>
+      <div class="form-row"><label for="{{ form.photo.id_for_label }}">{{ form.photo.label }}</label>{{ form.photo }}{{ form.photo.errors }}</div>
+    </div>
+
+    <h3 class="section-title">Nominee</h3>
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.nominee_name.id_for_label }}">{{ form.nominee_name.label }}</label>{{ form.nominee_name }}{{ form.nominee_name.errors }}</div>
+      <div class="form-row"><label for="{{ form.nominee_cnic.id_for_label }}">{{ form.nominee_cnic.label }}</label>{{ form.nominee_cnic }}{{ form.nominee_cnic.errors }}</div>
+      <div class="form-row"><label for="{{ form.nominee_relation.id_for_label }}">{{ form.nominee_relation.label }}</label>{{ form.nominee_relation }}{{ form.nominee_relation.errors }}</div>
+      <div class="form-row"><label for="{{ form.nominee_phone.id_for_label }}">{{ form.nominee_phone.label }}</label>{{ form.nominee_phone }}{{ form.nominee_phone.errors }}</div>
+    </div>
+
+    <h3 class="section-title">Emergency contact</h3>
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.emergency_name.id_for_label }}">{{ form.emergency_name.label }}</label>{{ form.emergency_name }}{{ form.emergency_name.errors }}</div>
+      <div class="form-row"><label for="{{ form.emergency_phone.id_for_label }}">{{ form.emergency_phone.label }}</label>{{ form.emergency_phone }}{{ form.emergency_phone.errors }}</div>
+    </div>
+
+    <button class="btn" type="submit">Save customer</button>
+    <a class="btn ghost" href="{% url 'sales:customer_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

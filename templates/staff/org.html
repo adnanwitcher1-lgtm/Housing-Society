@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Departments - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "staff/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Departments &amp; designations</h2><span class="muted">A designation belongs to one department.</span></div>
+    <a class="btn ghost" href="{% url 'staff:employees' %}">&larr; Staff</a>
+  </div>
+  <table class="t">
+    <thead><tr><th>Department</th><th>Designations</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for d in departments %}
+      <tr>
+        <td><b>{{ d.name }}</b></td>
+        <td>{% for g in d.designations.all %}
+          <span style="display:inline-block;margin:2px 6px 2px 0;">{{ g.name }}{% if not g.is_active %} <small class="muted">(inactive)</small>{% endif %}
+          {% if can_manage %}<form method="post" action="{% url 'staff:org_toggle' 'designation' g.pk %}" style="display:inline;margin:0;">{% csrf_token %}<button class="btn ghost sm" type="submit">{% if g.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>{% endif %}</span>
+        {% empty %}<span class="muted">None yet</span>{% endfor %}</td>
+        <td>{% if d.is_active %}Active{% else %}<span class="muted">Inactive</span>{% endif %}</td>
+        <td class="num">{% if can_manage %}<form method="post" action="{% url 'staff:org_toggle' 'department' d.pk %}" style="display:inline;margin:0;">{% csrf_token %}<button class="btn ghost sm" type="submit">{% if d.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="4" class="muted">No departments yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if can_manage %}
+<div class="two-col" style="margin-top:20px;">
+  <div class="card">
+    <h3 style="margin-top:0;">Add a department</h3>
+    <form method="post" action="{% url 'staff:org_department_add' %}" style="display:flex;gap:10px;flex-wrap:wrap;">
+      {% csrf_token %}<input class="input" type="text" name="name" placeholder="Department name" required style="max-width:300px;"><button class="btn" type="submit">Add</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0;">Add a designation</h3>
+    <form method="post" action="{% url 'staff:org_designation_add' %}" style="display:flex;gap:10px;flex-wrap:wrap;">
+      {% csrf_token %}
+      <select name="department" style="width:auto;">{% for d in departments %}{% if d.is_active %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endif %}{% endfor %}</select>
+      <input class="input" type="text" name="name" placeholder="Designation name" required style="max-width:240px;"><button class="btn" type="submit">Add</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

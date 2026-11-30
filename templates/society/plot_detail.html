@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Plot {{ plot.plot_number }} - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+    <h2 style="margin:0;">Plot {{ plot.plot_number }} <span class="chip {{ plot.status }}">{{ plot.get_status_display }}</span></h2>
+    <div style="display:flex;gap:8px;">
+      <a class="btn ghost" href="{% url 'society:plot_map' %}">&larr; Back to map</a>
+      {% if user|can:"plots_manage" %}<a class="btn ghost" href="{% url 'society:plot_update' plot.pk %}">Edit</a>{% endif %}
+      {% if plot.status == 'available' and user|can:"bookings_manage" %}
+      <a class="btn" href="{% url 'sales:booking_create' %}?plot={{ plot.pk }}">Book this plot</a>
+      {% endif %}
+    </div>
+  </div>
+  <dl class="details">
+    <dt>Society / Phase / Block</dt><dd>{{ plot.block.phase.society.name }} / {{ plot.block.phase.name }} / {{ plot.block.name }}</dd>
+    <dt>Size</dt><dd>{{ plot.size_label }}</dd>
+    <dt>Category</dt><dd>{{ plot.get_category_display }}</dd>
+    <dt>Price</dt><dd>{{ plot.price|pkr }} <span class="muted">({{ plot.price }} PKR)</span></dd>
+    {% if user|can:"costs_view" %}
+    <dt>Cost price</dt><dd>{{ plot.cost_price|pkr }}{% if not plot.cost_price %} <span class="muted">(not entered)</span>{% endif %}</dd>
+    {% if plot.cost_price %}<dt>Margin on list price</dt><dd style="color:var(--green);">{{ plot.margin|pkr }}{% if plot.margin_percent is not None %} <span class="muted">({{ plot.margin_percent }}%)</span>{% endif %}</dd>{% endif %}
+    {% endif %}
+    <dt>Location</dt><dd>{{ plot.location|default:"-" }}</dd>
+    <dt>Development status</dt><dd>{{ plot.get_development_status_display }}</dd>
+    <dt>Possession status</dt><dd>{{ plot.get_possession_status_display }}</dd>
+    <dt>Current owner</dt><dd>{{ plot.owner_name|default:"-" }}</dd>
+  </dl>
+</div>
+{% endblock %}

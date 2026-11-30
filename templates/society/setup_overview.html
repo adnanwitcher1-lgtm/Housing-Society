@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Society Management - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}
+<style>
+  .phase-card { margin-top: 18px; }
+  .phase-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .phase-head h3 { margin: 0; }
+  .rules { white-space: pre-line; background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 6px 0 0; }
+</style>{% endblock %}
+{% block content %}
+{% if not soc %}
+<div class="card"><h2 style="margin-top:0;">Society Management</h2>
+  <p class="muted">No society has been set up yet.</p>
+  {% if can_manage %}<a class="btn" href="{% url 'setup:edit_profile' %}">Create society profile</a>{% endif %}
+</div>
+{% else %}
+<div class="stat-row">
+  <div class="stat"><small>Phases</small><b>{{ totals.phases }}</b></div>
+  <div class="stat"><small>Blocks</small><b>{{ totals.blocks }}</b></div>
+  <div class="stat"><small>Total plots</small><b>{{ totals.plots }}</b></div>
+  <div class="stat"><small>Available plots</small><b style="color:var(--green);">{{ totals.available }}</b></div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">{{ soc.name }}</h2><span class="muted">Society profile (Module 2)</span></div>
+    {% if can_manage %}<a class="btn" href="{% url 'setup:edit_profile' %}">Edit profile</a>{% endif %}
+  </div>
+  <dl class="details">
+    <dt>Address</dt><dd>{{ soc.address|default:"-" }}</dd>
+    <dt>Registration no.</dt><dd>{{ soc.registration_no|default:"-" }}</dd>
+    <dt>Phone</dt><dd>{{ soc.phone|default:"-" }}</dd>
+    <dt>Email</dt><dd>{{ soc.email|default:"-" }}</dd>
+  </dl>
+  <h3 class="section-title">Rules &amp; regulations</h3>
+  <div class="rules">{{ soc.rules|default:"No rules added yet." }}</div>
+</div>
+
+<div class="toolbar" style="margin-top:22px;">
+  <h2 style="margin:0;">Phases &amp; blocks</h2>
+  {% if can_manage %}<div style="display:flex;gap:8px;"><a class="btn ghost" href="{% url 'setup:phase_create' %}">+ Add phase</a><a class="btn" href="{% url 'setup:block_create' %}">+ Add block</a></div>{% endif %}
+</div>
+
+{% for ph in phases %}
+<div class="card phase-card">
+  <div class="phase-head">
+    <h3>{{ ph.obj.name }} <span class="muted" style="font-weight:400;font-size:14px;">&bull; {{ ph.blocks|length }} block{{ ph.blocks|length|pluralize }} &bull; {{ ph.plots }} plot{{ ph.plots|pluralize }}</span></h3>
+    {% if can_manage %}<div style="display:flex;gap:8px;">
+      <a class="btn ghost sm" href="{% url 'setup:block_create' %}?phase={{ ph.obj.pk }}">+ Block</a>
+      <a class="btn ghost sm" href="{% url 'setup:phase_edit' ph.obj.pk %}">Rename</a>
+      {% if not ph.blocks %}<form class="inline-form" method="post" action="{% url 'setup:phase_delete' ph.obj.pk %}" onsubmit="return confirm('Delete this phase?');">{% csrf_token %}<button class="btn sm red" type="submit">Delete</button></form>{% endif %}
+    </div>{% endif %}
+  </div>
+  <table class="t">
+    <thead><tr><th>Block</th><th>Sector</th><th class="num">Plots</th><th class="num">Available</th><th class="num">Sold</th><th></th></tr></thead>
+    <tbody>
+    {% for b in ph.blocks %}
+      <tr>
+        <td><b>{{ b.obj.name }}</b></td><td>{{ b.obj.sector|default:"-" }}</td>
+        <td class="num">{{ b.total }}</td><td class="num">{{ b.available }}</td><td class="num">{{ b.sold }}</td>
+        <td class="num">{% if can_manage %}<div class="actions-cell">
+          <a class="btn ghost sm" href="{% url 'setup:block_edit' b.obj.pk %}">Edit</a>
+          {% if not b.total %}<form class="inline-form" method="post" action="{% url 'setup:block_delete' b.obj.pk %}" onsubmit="return confirm('Delete this block?');">{% csrf_token %}<button class="btn sm red" type="submit">Delete</button></form>{% endif %}
+        </div>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="muted">This phase has no blocks yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% empty %}
+<div class="card phase-card"><p class="muted" style="margin:0;">No phases yet. Add a phase first.</p></div>
+{% endfor %}
+{% endif %}
+{% endblock %}

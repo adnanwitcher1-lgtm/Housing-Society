@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}{{ e.number }} - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">{{ e.number }} &mdash; {{ e.get_voucher_display }}
+        {% if reversal %}<span class="chip reversed">Reversed by {{ reversal.number }}</span>{% elif e.reversal_of %}<span class="chip reversed">Reversal of {{ e.reversal_of.number }}</span>{% endif %}</h2>
+      <span class="muted">{{ e.date|date:"d M Y" }} &bull; posted by {{ e.created_by.get_full_name|default:e.created_by.username|default:"System" }}</span>
+    </div>
+    <a class="btn ghost" href="{% url 'finance:entries' %}">&larr; Entries</a>
+  </div>
+  <dl class="details" style="grid-template-columns:150px 1fr;">
+    <dt>Description</dt><dd>{{ e.memo }}</dd>
+    {% if e.party %}<dt>Party</dt><dd>{{ e.party }}</dd>{% endif %}
+    {% if e.reference %}<dt>Reference</dt><dd>{{ e.reference }}</dd>{% endif %}
+  </dl>
+  <table class="t" style="margin-top:16px;">
+    <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+    <tbody>
+    {% for line in lines %}
+      <tr><td>{{ line.account.label }}</td>
+          <td class="num">{% if line.debit %}{{ line.debit|money }}{% endif %}</td>
+          <td class="num">{% if line.credit %}{{ line.credit|money }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if can_manage and not reversal and not e.reversal_of %}
+  <form method="post" action="{% url 'finance:entry_reverse' e.pk %}" onsubmit="return confirm('Post a reversing entry?');" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;border-top:1px solid var(--line);padding-top:16px;">
+    {% csrf_token %}
+    <input class="input" type="text" name="memo" placeholder="Reason (optional)" style="max-width:360px;">
+    <button class="btn red" type="submit">Reverse this entry</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

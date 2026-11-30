@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Dashboard - Azan Villas ERP{% endblock %}
+{% block extra_head %}
+<style>
+  /* ---- Hero banner: slim 70px strip ---- */
+  .hero {
+    height: 100px; padding: 0 22px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 16px;
+    overflow: hidden;
+    background:
+      radial-gradient(520px 200px at 90% -60%, rgba(245, 134, 52, .32), transparent 62%),
+      linear-gradient(120deg, #2b292a 0%, #363435 55%, #6b3a18 100%);
+    box-shadow: 0 16px 36px -24px rgba(54, 52, 53, .55);
+  }
+  .hero-text { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; }
+  .hero h2 { margin: 0; font-size: 20px; line-height: 1.1; letter-spacing: -.01em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero .meta { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #cbd5e1; white-space: nowrap; overflow: hidden; }
+  .hero .meta b { color: #f58634; font-weight: 600; }
+  .hero .tag {
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    background: rgba(245, 134, 52, .18); border: 1px solid rgba(245, 134, 52, .45);
+    color: #fed7aa; font-weight: 600; font-size: 11px; padding: 2px 9px; border-radius: 999px;
+  }
+  .hero .tag svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+  .hero .actions { display: flex; gap: 10px; flex: none; }
+  .hero .btn { padding: 8px 16px; border-radius: 10px; font-size: 13px; }
+  .hero .btn.ghost { background: rgba(255, 255, 255, .08); color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
+  .hero .btn.ghost:hover { background: rgba(255, 255, 255, .14); }
+
+  /* ---- KPI cards: [label / number / chips]  +  icon on the right ---- */
+  .kpi-grid { margin-top: 14px; }
+  .card.kpi {
+    padding: 10px 16px; border-radius: 14px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  }
+  .kpi .body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .kpi .body small { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .kpi .num { font-size: 21px; font-weight: 700; margin: 0; color: var(--ink); letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; }
+  .kpi .num .sub { font-size: 12.5px; font-weight: 600; letter-spacing: 0; margin-left: 4px; }
+  .sub.g { color: var(--green); }
+  .sub.r { color: #e11d48; }
+  .kpi .note { font-size: 12px; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note.g { color: var(--green); }
+  .note.o { color: var(--orange); }
+  .note.m { color: var(--muted); }
+  .kpi .chips { display: flex; gap: 4px; flex-wrap: nowrap; white-space: nowrap; }
+  .kpi .chip { font-size: 11px; padding: 2px 7px; border-radius: 7px; margin: 0; }
+  .ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; }
+  .ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ico.green  { background: var(--green-soft); color: var(--green); }
+  .ico.orange { background: var(--orange-soft); color: var(--orange); }
+  .ico.violet { background: #f3e8ff; color: #9333ea; }
+  @media (max-width: 900px) {
+    .hero { height: auto; padding: 14px 18px; flex-wrap: wrap; }
+    .hero .meta { white-space: normal; flex-wrap: wrap; }
+  }
+    .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .legend2 { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; font-weight: 500; }
+  .legend2 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
+  .dot.g { background: var(--green); }
+  .dot.s { background: #cbd5e1; }
+  .bars .pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; min-height: 0; }
+  .bars .pair .bar { width: 100%; max-width: 30px; }
+  .bars .bar.cost { background: #cbd5e1; }
+  .profit-foot { display: flex; gap: 6px 16px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: #334155; }
+  .profit-foot .gain { color: var(--green); }
+  .profit-foot .loss { color: #e11d48; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="hero">
+  <div class="hero-text">
+    <h2>{{ society.name }} &mdash; Management Overview</h2>
+    <div class="meta">
+      <span class="tag">
+        <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+        Module 1: Real-Time Executive Control Center
+      </span>
+      <span>{{ society.address }} &bull; Role Permission: <b>{{ user.get_role_display }}</b></span>
+    </div>
+  </div>
+  <div class="actions">
+    {% if user|can:"bookings_manage" %}<a class="btn" href="{% url 'sales:booking_create' %}">+ New Plot Booking</a>{% endif %}
+    {% if user|can:"plots_view" %}<a class="btn ghost" href="{% url 'society:plot_map' %}">Open Plot Map</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid c4 kpi-grid">
+  <!-- 1. Plot inventory -->
+  <div class="card kpi">
+    <div class="body">
+      <small>Plot inventory</small>
+      <div class="num">{{ total_plots }} Plots <span class="sub g">{{ available }} Available</span></div>
+      <div class="chips"><span class="chip booked">{{ booked }} Booked</span><span class="chip sold">{{ sold }} Sold</span><span class="chip reserved">{{ reserved }} Reserved</span></div>
+    </div>
+    <span class="ico green"><svg viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span>
+  </div>
+
+  {% if show_finance %}
+  <!-- 2. Collected revenue -->
+  <div class="card kpi">
+    <div class="body">
+      <small>Collected revenue</small>
+      <div class="num">{{ collected|pkr }}</div>
+      <div class="note g">{{ active_bookings }} active bookings &bull; Ledger Verified</div>
+    </div>
+    <span class="ico green"><svg viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+  </div>
+
+  <!-- 3. Pending & overdue dues -->
+  <div class="card kpi">
+    <div class="body">
+      <small>Pending &amp; overdue dues</small>
+      <div class="num">{{ overdue_total|pkr }}</div>
+      <div class="note o" title="{{ due_soon_total|pkr }} due in the next 30 days">{{ overdue_count }} overdue &bull; {{ due_soon_count }} due in 30 days</div>
+    </div>
+    <span class="ico orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+  </div>
+
+  <!-- 4. Awaiting verification -->
+  <div class="card kpi">
+    <div class="body">
+      <small>Awaiting verification</small>
+      <div class="num">{{ waiting_verification }} Pending {% if waiting_verification %}<span class="sub r">to verify</span>{% endif %}</div>
+      <div class="note m">Cheque / online payments</div>
+    </div>
+    <span class="ico violet"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+  </div>
+  {% else %}
+  <div class="card kpi">
+    <div class="body">
+      <small>Total inventory value</small>
+      <div class="num">{{ total_value|pkr }}</div>
+      <div class="note g">All plots at list price</div>
+    </div>
+    <span class="ico green"><svg viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+  </div>
+  {% endif %}
+</div>
+
+{% if show_finance %}
+<div class="grid" style="grid-template-columns:2fr 1fr;margin-top:20px;">
+    <div class="card">
+    <div class="chart-head">
+      <div>
+        <h3 style="margin:0;">Revenue collection (last 6 months)</h3>
+        <span class="muted">Booking money + verified installment payments (L = lac PKR)</span>
+      </div>
+      {% if show_costs %}<div class="legend2"><span><i class="dot g"></i>Collections</span><span><i class="dot s"></i>Plot cost (booked that month)</span></div>{% endif %}
+    </div>
+    <div class="bars">
+      {% for m in months %}
+      <div class="col">
+        <span class="val">{{ m.short }}</span>
+        <div class="pair">
+          <div class="bar" style="height:{{ m.height }}%"></div>
+          {% if show_costs %}<div class="bar cost" style="height:{{ m.cost_height }}%" title="Plot cost {{ m.cost_short }}"></div>{% endif %}
+        </div>
+        <span class="lab">{{ m.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% if show_costs %}
+    <div class="profit-foot">
+      {% if cost_total %}
+      <span>Booked value <b>{{ sales_total|pkr }}</b></span><span>&minus; Plot cost <b>{{ cost_total|pkr }}</b></span>
+      <span>= Expected profit <b class="{% if profit >= 0 %}gain{% else %}loss{% endif %}">{{ profit|pkr }}{% if margin_pct is not None %} ({{ margin_pct }}%){% endif %}</b></span>
+      {% else %}
+      <span class="muted">Plot cost prices have not been entered yet, so profit cannot be shown.</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3 style="margin:0;">Sales executive leaderboard</h3>
+    <span class="muted">Confirmed bookings by executive</span>
+    <div style="margin-top:12px;">
+      {% for row in leaderboard %}
+      <div class="mini" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);">
+        <span><b>{{ row.name }}</b><br><small class="muted">{{ row.n }} booking(s)</small></span>
+        <b>{{ row.value|pkr }}</b>
+      </div>
+      {% empty %}<div class="muted">No Booking Yet.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <div class="toolbar" style="margin-bottom:8px;">
+    <h3 style="margin:0;">Recent verified payments</h3>
+    {% if user|can:"payments_view" %}<a class="btn ghost" href="{% url 'sales:payment_list' %}">All payments</a>{% endif %}
+  </div>
+  <table class="t">
+    <tbody>
+    {% for p in recent_payments %}
+      <tr><td>{{ p.receipt_no }}</td><td><b>{{ p.booking.customer.full_name }}</b> <small class="muted">Plot {{ p.booking.plot.plot_number }}</small></td><td>{{ p.paid_on }}</td><td class="num"><b>{{ p.amount|money }}</b></td></tr>
+    {% empty %}<tr><td class="muted">No Verified Payments yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

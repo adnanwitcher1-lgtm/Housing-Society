@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Documents - {{ b.reference }} - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "documents/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Documents &mdash; {{ b.reference }}</h2>
+      <span class="muted">Plot {{ b.plot.plot_number }} ({{ b.plot.size_label }}) &bull; {{ b.customer.full_name }} &bull; {{ b.get_status_display }}</span></div>
+    <div style="display:flex;gap:8px;">
+      <a class="btn ghost" href="{% url 'sales:booking_detail' b.pk %}">Booking</a>
+      <a class="btn ghost" href="{% url 'documents:home' %}">&larr; Documents</a>
+    </div>
+  </div>
+
+  <h3 class="section-title" style="margin-top:0;">Issue a document</h3>
+  {% if b.status != 'confirmed' %}
+    <p class="muted">Documents can be issued only for a confirmed booking.</p>
+  {% elif can_issue %}
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;">
+    {% for key, label in "allotment:Allotment letter,agreement:Sale agreement"|cut:" "|slice:":0" %}{% endfor %}
+    {% if valid.allotment %}<span class="chip valid">Allotment letter issued ({{ valid.allotment.number }})</span>
+    {% else %}<form method="post" action="{% url 'documents:issue' b.pk 'allotment' %}">{% csrf_token %}<button class="btn" type="submit">Issue allotment letter</button></form>{% endif %}
+    {% if valid.agreement %}<span class="chip valid">Sale agreement issued ({{ valid.agreement.number }})</span>
+    {% else %}<form method="post" action="{% url 'documents:issue' b.pk 'agreement' %}">{% csrf_token %}<button class="btn" type="submit">Issue sale agreement</button></form>{% endif %}
+  </div>
+  <form method="post" action="{% url 'documents:issue' b.pk 'noc' %}" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+    {% csrf_token %}
+    <input class="input" list="purposes" name="purpose" maxlength="120" placeholder="Purpose of the NOC" style="max-width:360px;" required>
+    <datalist id="purposes">{% for p in purposes %}<option value="{{ p }}">{% endfor %}</datalist>
+    <button class="btn" type="submit" {% if noc_problem %}disabled{% endif %}>Issue NOC</button>
+  </form>
+  {% if noc_problem %}<p style="color:var(--red);font-weight:600;margin:8px 0 0;">NOC not available: {{ noc_problem }}</p>{% endif %}
+  {% else %}<p class="muted">You can view documents but not issue them.</p>{% endif %}
+
+  <h3 class="section-title">Issued by the Documents module</h3>
+  <table class="t">
+    <thead><tr><th>Number</th><th>Type</th><th>Issued</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for d in issued %}
+      <tr>
+        <td><b>{{ d.number }}</b></td>
+        <td>{{ d.get_doc_type_display }}{% if d.purpose %}<br><small class="muted">{{ d.purpose }}</small>{% endif %}</td>
+        <td>{{ d.issued_at|date:"d M Y" }} by {{ d.issued_by.get_full_name|default:d.issued_by.username|default:"System" }}</td>
+        <td><span class="chip {{ d.state }}">{{ d.state|title }}</span>{% if d.revoke_reason %}<br><small class="muted">{{ d.revoke_reason }}</small>{% endif %}</td>
+        <td class="num">
+          <a class="btn ghost sm" href="{% url 'documents:pdf' d.pk %}" target="_blank">PDF</a>
+          <a class="btn ghost sm" href="{% url 'documents:verify' d.token %}" target="_blank">Verify page</a>
+          {% if can_revoke and d.status == 'valid' %}
+          <form method="post" action="{% url 'documents:revoke' d.pk %}" onsubmit="return confirm('Revoke this document?');" style="display:inline-flex;gap:6px;margin:0;">
+            {% csrf_token %}<input class="input" type="text" name="reason" placeholder="Reason" style="width:140px;" required><button class="btn red sm" type="submit">Revoke</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="muted">Nothing issued yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  <h3 class="section-title">Other documents of this booking</h3>
+  <ul style="line-height:2;">
+    <li><a href="{% url 'sales:booking_print' b.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Booking form</a></li>
+    <li><a href="{% url 'sales:installment_statement' b.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Installment statement</a></li>
+    {% for p in receipts %}<li><a href="{% url 'sales:receipt_pdf' p.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Receipt {{ p.receipt_no }}</a> &mdash; installment #{{ p.installment.number }}, {{ p.amount|money }}</li>{% endfor %}
+    {% for t in transfers %}<li><a href="{% url 'operations:transfer_letter' t.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Transfer certificate {{ t.reference }}</a></li>{% endfor %}
+    {% if possession %}<li><a href="{% url 'operations:possession_letter' possession.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Possession letter {{ possession.letter_no }}</a></li>{% endif %}
+  </ul>
+</div>
+{% endblock %}

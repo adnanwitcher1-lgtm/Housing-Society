@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Upload document - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "documents/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+  <h2 style="margin-top:0;">Upload a society document</h2>
+  <p class="muted" style="margin-top:0;">PDF, JPG or PNG, up to 10 MB. The file is stored under a random name and can be downloaded only by the admin.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="two-col">
+      {% for field in form %}<div class="form-row"><label>{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+    </div>
+    <button class="btn" type="submit">Upload</button>
+    <a class="btn ghost" href="{% url 'documents:legal' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

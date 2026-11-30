@@ -1,0 +1,30 @@
+<style>
+  .chip.in_progress, .chip.inside, .chip.approved, .chip.fee_paid, .chip.inspected, .chip.charges_paid { background: var(--blue-soft); color: var(--blue); }
+  .chip.resolved, .chip.completed, .chip.exited, .chip.handed_over { background: var(--ok-soft); color: var(--ok-dark); }
+  .chip.high, .chip.denied, .chip.rejected { background: var(--red-soft); color: var(--red); }
+  .chip.medium, .chip.waiting, .chip.requested, .chip.dues_cleared { background: var(--orange-soft); color: var(--orange); }
+  .chip.low, .chip.expected { background: var(--slate-soft); color: #475569; }
+  .chip.unpaid { background: var(--orange-soft); color: var(--orange); }
+  .chip.paid { background: var(--ok-soft); color: var(--ok-dark); }
+  .chip.overdue { background: var(--red-soft); color: var(--red); }
+  .chip.waived { background: var(--slate-soft); color: #475569; }
+  .stat-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 18px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+  .stat small { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .stat b { display: block; font-size: 24px; margin-top: 2px; }
+  .inline-form { display: inline; margin: 0; }
+  .btn.sm { padding: 6px 12px; font-size: 13px; }
+  .btn.red { background: var(--red); }
+  .actions-cell { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+  .stepper { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
+  .step { flex: 1; min-width: 150px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: #fff; color: var(--muted); font-size: 13px; }
+  .step b { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+  .step.done { background: var(--green-soft); border-color: #86efac; color: var(--green-dark); }
+  .step.now { background: #fff; border: 2px solid var(--green); color: var(--ink); font-weight: 600; }
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .timeline li { padding: 9px 0 9px 16px; border-left: 2px solid var(--line); position: relative; font-size: 14px; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
+  .timeline small { color: var(--muted); display: block; }
+  .split { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+</style>

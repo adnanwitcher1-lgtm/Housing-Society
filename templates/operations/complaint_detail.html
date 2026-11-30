@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}{{ c.ticket_no }} - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="split">
+  <div class="card">
+    <div class="toolbar">
+      <div>
+        <h2 style="margin:0 0 4px;">{{ c.ticket_no }} &mdash; {{ c.get_category_display }}
+          <span class="chip {{ c.status }}">{{ c.get_status_display }}</span>
+          <span class="chip {{ c.priority }}">{{ c.get_priority_display }} priority</span></h2>
+        <span class="muted">
+          <a href="{% url 'sales:customer_detail' c.customer.pk %}" style="color:var(--green);font-weight:600;">{{ c.customer.full_name }}</a>
+          {% if c.plot %}&bull; Plot {{ c.plot.plot_number }} ({{ c.plot.block.phase.name }}){% endif %}
+          &bull; raised {{ c.created_at|date:"d M Y, H:i" }}
+        </span>
+      </div>
+      <a class="btn ghost" href="{% url 'operations:complaint_list' %}">&larr; All tickets</a>
+    </div>
+
+    <h3 class="section-title">Complaint</h3>
+    <p style="margin-top:0;white-space:pre-line;">{{ c.description }}</p>
+    <dl class="details">
+      <dt>Assigned to</dt><dd>{% if c.assigned_to %}{{ c.assigned_to.get_full_name|default:c.assigned_to.username }}{% else %}Unassigned{% endif %}</dd>
+      {% if c.resolved_at %}<dt>Resolved on</dt><dd>{{ c.resolved_at|date:"d M Y, H:i" }}</dd>{% endif %}
+      {% if c.remarks %}<dt>Resolution remarks</dt><dd style="font-weight:500;">{{ c.remarks }}</dd>{% endif %}
+    </dl>
+
+    {% if can_take %}
+    <form method="post" action="{% url 'operations:complaint_update' c.pk %}" style="margin-top:16px;">
+      {% csrf_token %}<input type="hidden" name="action" value="take">
+      <button class="btn" type="submit">Take this ticket</button>
+    </form>
+    {% endif %}
+
+    {% if can_work %}
+    <h3 class="section-title">Update ticket</h3>
+    <form method="post" action="{% url 'operations:complaint_update' c.pk %}">
+      {% csrf_token %}
+      <div class="two-col">
+        <div class="form-row"><label for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}</div>
+        {% if can_manage %}
+        <div class="form-row"><label for="{{ form.priority.id_for_label }}">Priority</label>{{ form.priority }}</div>
+        <div class="form-row"><label for="{{ form.assigned_to.id_for_label }}">Assign maintenance staff</label>{{ form.assigned_to }}</div>
+        {% endif %}
+      </div>
+      <div class="form-row"><label for="{{ form.remarks.id_for_label }}">Resolution remarks</label>{{ form.remarks }}</div>
+      <button class="btn" type="submit">Save changes</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">History</h3>
+    <ul class="timeline">
+      <li>Ticket raised by {{ c.customer.full_name }}<small>{{ c.created_at|date:"d M Y, H:i" }}</small></li>
+      {% for u in updates %}
+      <li>{{ u.note }}<small>{{ u.author_name }} &bull; {{ u.created_at|date:"d M Y, H:i" }}</small></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Complaints - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>Total tickets</small><b>{{ counts.total }}</b></div>
+  <div class="stat"><small>Pending</small><b style="color:var(--orange);">{{ counts.pending }}</b></div>
+  <div class="stat"><small>In-Progress</small><b style="color:var(--blue);">{{ counts.in_progress }}</b></div>
+  <div class="stat"><small>Resolved</small><b style="color:var(--green);">{{ counts.resolved }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Complaints &amp; Maintenance (Modules 10 &amp; 11)</h2>
+      <span class="muted">Tickets sent by residents: assign staff, track status and resolve.</span>
+    </div>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Ticket no, resident, plot or text">
+    <select name="status" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="category" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All categories</option>
+      {% for value, label in categories %}<option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="priority" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All priorities</option>
+      {% for value, label in priorities %}<option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label style="display:flex;align-items:center;gap:6px;font-size:14px;"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %} onchange="this.form.submit()"> Assigned to me</label>
+    <button class="btn ghost" type="submit">Search</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Ticket</th><th>Resident</th><th>Category</th><th>Priority</th><th>Status</th><th>Assigned to</th><th></th></tr></thead>
+    <tbody>
+    {% for c in complaints %}
+      <tr>
+        <td><b>{{ c.ticket_no }}</b><br><small class="muted">{{ c.created_at|date:"d M Y" }}</small></td>
+        <td>{{ c.customer.full_name }}{% if c.plot %}<br><small class="muted">Plot {{ c.plot.plot_number }}</small>{% endif %}</td>
+        <td>{{ c.get_category_display }}<br><small class="muted">{{ c.description|truncatechars:60 }}</small></td>
+        <td><span class="chip {{ c.priority }}">{{ c.get_priority_display }}</span></td>
+        <td><span class="chip {{ c.status }}">{{ c.get_status_display }}</span></td>
+        <td>{% if c.assigned_to %}{{ c.assigned_to.get_full_name|default:c.assigned_to.username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'operations:complaint_detail' c.pk %}">Open</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted">No tickets found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

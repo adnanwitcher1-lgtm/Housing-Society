@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% load perms pkr %}
+{% block title %}{{ lead.reference }} - Azan Villas CRM{% endblock %}
+{% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
+{% block content %}
+<div class="toolbar" style="margin-bottom:10px;">
+  <div>
+    <h2 style="margin:0 0 4px;">{{ lead.name }}
+      <span class="chip {{ lead.status }}">{{ lead.get_status_display }}</span>
+      <span class="chip {{ lead.temperature }}">{{ lead.get_temperature_display }}</span></h2>
+    <span class="muted">{{ lead.reference }} &bull; {{ lead.get_source_display }} &bull; created {{ lead.created_at|date:"d M Y, H:i" }}</span>
+  </div>
+  <div class="quick">
+    <a class="btn ghost" href="{% url 'crm:lead_list' %}">&larr; All leads</a>
+    {% if can_manage %}<a class="btn ghost" href="{% url 'crm:lead_edit' lead.pk %}">Edit</a>{% endif %}
+  </div>
+</div>
+
+{% if lead.status != 'lost' %}
+<div class="stepper">
+  {% for label in pipeline_labels %}
+    <div class="step {% if forloop.counter <= lead.stage_number %}done{% endif %}"><b>Stage {{ forloop.counter }}</b>{{ label }}</div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="msg" style="background:#fee2e2;color:#991b1b;">Lost{% if lead.lost_reason %}: {{ lead.lost_reason }}{% endif %}</div>
+{% endif %}
+
+<div class="split">
+  <div>
+    <div class="card" style="margin-bottom:20px;">
+      <h3 class="section-title" style="margin-top:0;">Details</h3>
+      <dl class="details">
+        <dt>Phone</dt><dd>{{ lead.phone }}</dd>
+        {% if lead.email %}<dt>Email</dt><dd>{{ lead.email }}</dd>{% endif %}
+        <dt>Interested in</dt><dd>{% if lead.interested_plot %}Plot {{ lead.interested_plot.plot_number }} ({{ lead.interested_plot.price|money }}){% elif lead.interested_size %}{{ lead.interested_size }}{% else %}-{% endif %}</dd>
+        <dt>Budget</dt><dd>{% if lead.budget %}{{ lead.budget|money }}{% else %}-{% endif %}</dd>
+        <dt>Owner</dt><dd>{% if lead.assigned_to %}{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}{% else %}Unassigned{% endif %}</dd>
+        {% if lead.customer %}<dt>Customer</dt><dd><a href="{% url 'sales:customer_detail' lead.customer.pk %}" style="color:var(--green);">{{ lead.customer.full_name }}</a></dd>{% endif %}
+        {% if lead.notes %}<dt>Notes</dt><dd style="font-weight:500;white-space:pre-line;">{{ lead.notes }}</dd>{% endif %}
+      </dl>
+    </div>
+
+    {% if can_manage %}
+    <div class="card" style="margin-bottom:20px;">
+      <h3 class="section-title" style="margin-top:0;">Log a call or note</h3>
+      <form method="post" action="{% url 'crm:lead_note' lead.pk %}">
+        {% csrf_token %}
+        <div class="form-row"><textarea class="input" name="text" rows="2" placeholder="What was discussed? (optional if the call was not answered)"></textarea></div>
+        <div class="quick">
+          <select class="input" name="outcome">
+            <option value="">Call result (for calls)</option>
+            {% for v, l in outcomes %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+          </select>
+          <select class="input" name="response">
+            <option value="">Customer response (if connected)</option>
+            {% for v, l in responses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn" type="submit" name="kind" value="call">Save as call</button>
+        <button class="btn ghost" type="submit" name="kind" value="note">Save as note</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3 class="section-title" style="margin-top:0;">History</h3>
+      <ul class="timeline">
+        {% for a in activities %}
+          <li>{{ a.text }}<small>{{ a.author_name }} &bull; {{ a.get_kind_display }}{% if a.outcome %} &bull; {{ a.get_outcome_display }}{% endif %}{% if a.response %} ({{ a.get_response_display }}){% endif %} &bull; {{ a.created_at|date:"d M Y, H:i" }}</small></li>
+        {% empty %}<li class="muted">No history yet.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div>
+    {% if can_manage %}
+    <div class="card" style="margin-bottom:20px;">
+      <h3 class="section-title" style="margin-top:0;">Move lead</h3>
+      <form method="post" action="{% url 'crm:lead_status' lead.pk %}">
+        {% csrf_token %}
+        <div class="form-row"><select class="input" name="status">{% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div class="form-row"><input class="input" type="text" name="lost_reason" placeholder="Reason (required when Lost)"></div>
+        <button class="btn" type="submit">Update stage</button>
+      </form>
+      <form method="post" action="{% url 'crm:lead_temperature' lead.pk %}" class="quick" style="margin-top:12px;">
+        {% csrf_token %}
+        <select class="input" name="temperature"><option value="auto" {% if not lead.temperature_locked %}selected{% endif %}>Automatic (AI score)</option>{% for v, l in temps %}<option value="{{ v }}" {% if lead.temperature_locked and lead.temperature == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        <button class="btn ghost sm" type="submit">Set temperature</button>
+      </form>
+      {% if lead.score_reasons %}
+      <details style="margin-top:10px;">
+        <summary class="muted">Why {{ lead.get_temperature_display }}? Score {{ lead.score }}/100{% if lead.temperature_locked %} (set by hand){% endif %}</summary>
+        <pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0;">{{ lead.score_reasons }}</pre>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if can_assign %}
+    <div class="card" style="margin-bottom:20px;">
+      <h3 class="section-title" style="margin-top:0;">Assign</h3>
+      <form method="post" action="{% url 'crm:lead_assign' lead.pk %}" class="quick">
+        {% csrf_token %}
+        <select class="input" name="assigned_to">{% for m in team %}<option value="{{ m.pk }}" {% if lead.assigned_to_id == m.pk %}selected{% endif %}>{{ m.get_full_name|default:m.username }}</option>{% endfor %}</select>
+        <button class="btn sm" type="submit">Assign</button>
+        <button class="btn ghost sm" type="submit" name="auto" value="1">Next in rotation</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom:20px;">
+      <h3 class="section-title" style="margin-top:0;">Follow-ups</h3>
+      {% for f in followups %}
+        <div class="fu-row {% if f.is_overdue %}late{% endif %}">
+          <span>{{ f.due_at|date:"d M, H:i" }}{% if f.note %}<br><small class="muted">{{ f.note }}</small>{% endif %}</span>
+          {% if f.done %}<span class="chip done">Done</span>
+          {% elif can_manage %}<form method="post" action="{% url 'crm:followup_done' f.pk %}" class="inline-form">{% csrf_token %}<button class="btn sm ghost" type="submit">Done</button></form>
+          {% else %}<span class="chip scheduled">Open</span>{% endif %}
+        </div>
+      {% empty %}<div class="muted">No follow-ups.</div>{% endfor %}
+      {% if can_manage and lead.is_open %}
+      <form method="post" action="{% url 'crm:followup_add' lead.pk %}" style="margin-top:12px;">
+        {% csrf_token %}
+        <div class="form-row">{{ followup_form.due_at }}</div>
+        <div class="form-row">{{ followup_form.note }}</div>
+        <button class="btn sm" type="submit">Add follow-up</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3 class="section-title" style="margin-top:0;">Site visits</h3>
+      {% for v in visits %}
+        <div class="fu-row">
+          <span>{{ v.scheduled_at|date:"d M, H:i" }}{% if v.plot %} &bull; Plot {{ v.plot.plot_number }}{% endif %}{% if v.feedback %}<br><small class="muted">{{ v.feedback }}</small>{% endif %}</span>
+          <span class="chip {{ v.status }}">{{ v.get_status_display }}</span>
+        </div>
+        {% if v.status == 'scheduled' and can_manage %}
+        <form method="post" action="{% url 'crm:visit_update' v.pk %}" class="quick">
+          {% csrf_token %}
+          <input class="input" name="feedback" placeholder="Feedback (optional)" style="flex:1;min-width:140px;">
+          <button class="btn sm" type="submit" name="status" value="done">Visited</button>
+          <button class="btn sm ghost" type="submit" name="status" value="no_show">No-show</button>
+          <button class="btn sm ghost" type="submit" name="status" value="cancelled">Cancel</button>
+        </form>
+        {% endif %}
+      {% empty %}<div class="muted">No visits yet.</div>{% endfor %}
+      {% if can_manage and lead.is_open %}
+      <form method="post" action="{% url 'crm:visit_add' lead.pk %}" style="margin-top:12px;">
+        {% csrf_token %}
+        <div class="form-row">{{ visit_form.scheduled_at }}</div>
+        <div class="form-row">{{ visit_form.plot }}</div>
+        <button class="btn sm" type="submit">Schedule visit</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,2 @@
+# /etc/cron.d/estatepulse - daily jobs (reminders, backups) at 08:00
+0 8 * * * www-data cd /var/www/estatepulse && venv/bin/python manage.py run_scheduled >> logs/scheduled.log 2>&1

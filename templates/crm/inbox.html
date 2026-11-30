@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp Inbox - Azan Villas CRM{% endblock %}
+{% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">WhatsApp inbox</h2>
+      <span class="muted">Every WhatsApp conversation. The AI answers until a person takes over.</span>
+    </div>
+    <a class="btn ghost" href="{% url 'crm:lead_list' %}">&larr; All leads</a>
+  </div>
+  <table class="t">
+    <thead><tr><th>Customer</th><th>Last message</th><th>Handled by</th><th>Owner</th><th></th></tr></thead>
+    <tbody>
+    {% for l in leads %}
+      <tr>
+        <td><b>{{ l.name }}</b>{% if l.wa_unread %} <span class="chip hot">{{ l.wa_unread }} new</span>{% endif %}<br><small class="muted">{{ l.phone }}</small></td>
+        <td>{{ l.wa_last_message_at|timesince }} ago</td>
+        <td>{% if l.wa_handover %}<span class="chip contacted">Person</span>{% else %}<span class="chip won">AI</span>{% endif %}</td>
+        <td>{% if l.assigned_to %}{{ l.assigned_to.get_full_name|default:l.assigned_to.username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'crm:chat' l.pk %}">Open chat</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="muted">No WhatsApp conversations yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

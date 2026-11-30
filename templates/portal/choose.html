@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Resident Portal preview - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card" style="max-width:720px;">
+  <h2 style="margin-top:0;">Resident Portal preview</h2>
+  <p class="muted">Select a customer to preview their portal. Residents see their own portal after logging in (demo user: <code>resident</code>).</p>
+  <table class="t">
+    <tbody>
+    {% for c in customers %}
+      <tr><td><b>{{ c.full_name }}</b><br><small class="muted">{{ c.cnic }}</small></td><td class="num"><a class="btn ghost" href="?customer={{ c.pk }}">Open portal</a></td></tr>
+    {% empty %}<tr><td class="muted">Register customers first.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

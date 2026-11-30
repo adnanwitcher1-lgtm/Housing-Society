@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Customers - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Customer Management (Module 5)</h2>
+      <span class="muted">Buyer profiles with CNIC, nominee and booking history.</span>
+    </div>
+    {% if user|can:"customers_manage" %}<a class="btn" href="{% url 'sales:customer_create' %}">+ Register customer</a>{% endif %}
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Search name, CNIC or phone">
+    <button class="btn ghost" type="submit">Search</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Name</th><th>CNIC</th><th>Phone</th><th class="num">Bookings</th><th></th></tr></thead>
+    <tbody>
+    {% for c in customers %}
+      <tr>
+        <td><b>{{ c.full_name }}</b></td>
+        <td>{{ c.cnic }}</td>
+        <td>{{ c.phone }}</td>
+        <td class="num">{{ c.n_bookings }}</td>
+        <td class="num"><a class="btn ghost" href="{% url 'sales:customer_detail' c.pk %}">View</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="muted">No customers found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

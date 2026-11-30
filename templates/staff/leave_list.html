@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Leave - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "staff/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Leave requests</h2><span class="muted">Approving leave marks those working days as "On leave" in attendance.</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% if can_decide %}<a class="btn" href="{% url 'staff:leave_new' %}">+ New leave request</a>{% endif %}
+      <a class="btn ghost" href="{% url 'staff:employees' %}">&larr; Staff</a>
+    </div>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <select name="status" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All requests</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </form>
+  <table class="t">
+    <thead><tr><th>Request</th><th>Employee</th><th>Kind</th><th>Dates</th><th class="num">Days</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for l in leaves %}
+      <tr>
+        <td><b>{{ l.reference }}</b></td>
+        <td><a href="{% url 'staff:employee' l.employee.pk %}">{{ l.employee.full_name }}</a><br><small class="muted">{{ l.reason }}</small></td>
+        <td>{{ l.get_kind_display }}</td>
+        <td>{{ l.start_date|date:"d M" }} - {{ l.end_date|date:"d M Y" }}</td>
+        <td class="num">{{ l.days }}</td>
+        <td><span class="chip {{ l.status }}">{{ l.get_status_display }}</span>{% if l.decision_note %}<br><small class="muted">{{ l.decision_note }}</small>{% endif %}</td>
+        <td class="num">{% if can_decide %}
+          {% if l.status == 'pending' %}
+          <form method="post" action="{% url 'staff:leave_action' l.pk 'approve' %}" style="display:inline;margin:0;">{% csrf_token %}<button class="btn sm" type="submit">Approve</button></form>
+          <form method="post" action="{% url 'staff:leave_action' l.pk 'reject' %}" style="display:inline;margin:0;">{% csrf_token %}<button class="btn red sm" type="submit">Reject</button></form>
+          {% endif %}
+          {% if l.status == 'pending' or l.status == 'approved' %}
+          <form method="post" action="{% url 'staff:leave_action' l.pk 'cancel' %}" onsubmit="return confirm('Cancel this leave?');" style="display:inline;margin:0;">{% csrf_token %}<button class="btn ghost sm" type="submit">Cancel</button></form>
+          {% endif %}
+        {% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="muted">No leave requests.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load perms pkr %}
+{% block title %}Leads - Azan Villas CRM{% endblock %}
+{% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>{% if can_all %}All leads{% else %}My leads{% endif %}</small><b>{{ total }}</b></div>
+  <div class="stat"><small>Open</small><b style="color:var(--blue);">{{ open_count }}</b></div>
+  <div class="stat"><small>Site visit</small><b style="color:#6d28d9;">{{ counts.site_visit|default:0 }}</b></div>
+  <div class="stat"><small>Won</small><b style="color:var(--green);">{{ counts.won|default:0 }}</b></div>
+  <div class="stat"><small>Lost</small><b style="color:var(--red);">{{ counts.lost|default:0 }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Leads &amp; Pipeline</h2>
+      <span class="muted">Every enquiry from Facebook, Instagram, WhatsApp, walk-ins and referrals in one place.</span>
+    </div>
+    <div class="quick">
+      <a class="btn ghost" href="{% url 'crm:pipeline' %}">Pipeline board</a>
+      <a class="btn ghost" href="{% url 'crm:followups' %}">Follow-ups</a>
+      <a class="btn ghost" href="{% url 'crm:inbox' %}">WhatsApp inbox</a>
+      {% if user|can:"crm_manage" %}<a class="btn" href="{% url 'crm:lead_create' %}">+ New lead</a>{% endif %}
+    </div>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Name, phone or email">
+    <select name="status" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All stages</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="source" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All sources</option>
+      {% for value, label in sources %}<option value="{{ value }}" {% if selected_source == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="temp" onchange="this.form.submit()" style="width:auto;">
+      <option value="">Hot / Warm / Cold</option>
+      {% for value, label in temps %}<option value="{{ value }}" {% if selected_temp == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% if can_all %}
+    <select name="owner" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All owners</option>
+      <option value="none" {% if selected_owner == 'none' %}selected{% endif %}>Unassigned</option>
+      {% for m in team %}<option value="{{ m.pk }}" {% if selected_owner == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.get_full_name|default:m.username }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button class="btn ghost" type="submit">Search</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Lead</th><th>Phone</th><th>Source</th><th>Interest</th><th>Stage</th><th>Temp</th><th>Owner</th><th></th></tr></thead>
+    <tbody>
+    {% for l in leads %}
+      <tr>
+        <td><b>{{ l.name }}</b><br><small class="muted">{{ l.reference }} &bull; {{ l.created_at|date:"d M Y" }}</small></td>
+        <td>{{ l.phone }}</td>
+        <td>{{ l.get_source_display }}</td>
+        <td>{% if l.interested_plot %}Plot {{ l.interested_plot.plot_number }}{% elif l.interested_size %}{{ l.interested_size }}{% else %}<span class="muted">-</span>{% endif %}{% if l.budget %}<br><small class="muted">Budget {{ l.budget|money }}</small>{% endif %}</td>
+        <td><span class="chip {{ l.status }}">{{ l.get_status_display }}</span></td>
+        <td><span class="chip {{ l.temperature }}">{{ l.get_temperature_display }}</span></td>
+        <td>{% if l.assigned_to %}{{ l.assigned_to.get_full_name|default:l.assigned_to.username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'crm:lead_detail' l.pk %}">Open</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="muted">No leads found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

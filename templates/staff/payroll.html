@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Payroll - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "staff/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>Earned</small><b>{{ earned|money }}</b></div>
+  <div class="stat"><small>Deductions</small><b style="color:var(--orange);">{{ deduction|money }}</b></div>
+  <div class="stat"><small>Net pay</small><b style="color:var(--green);">{{ net|money }}</b></div>
+  <div class="stat"><small>Draft / approved / paid</small><b>{{ draft }} / {{ approved }} / {{ paid }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Payroll &mdash; {{ period|date:"F Y" }}</h2>
+      <span class="muted">Salary from attendance and leave. A month can be approved only after it has ended.</span></div>
+    <a class="btn ghost" href="{% url 'staff:employees' %}">&larr; Staff</a>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="month" name="month" value="{{ month_value }}" style="width:auto;">
+    <button class="btn ghost" type="submit">Show</button>
+  </form>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+    {% if can_manage %}
+    <form method="post" action="{% url 'staff:payroll_action' 'generate' %}">{% csrf_token %}<input type="hidden" name="month" value="{{ month_value }}"><button class="btn" type="submit">Generate / refresh drafts</button></form>
+    {% endif %}
+    {% if can_approve and draft and month_over %}
+    <form method="post" action="{% url 'staff:payroll_action' 'approve_all' %}" onsubmit="return confirm('Approve all draft payslips of this month?');">{% csrf_token %}<input type="hidden" name="month" value="{{ month_value }}"><button class="btn" type="submit">Approve all ({{ draft }})</button></form>
+    {% endif %}
+    {% if can_pay and approved %}
+    <form method="post" action="{% url 'staff:payroll_action' 'pay_all' %}" onsubmit="return confirm('Pay all approved salaries?');" style="display:flex;gap:8px;">{% csrf_token %}
+      <input type="hidden" name="month" value="{{ month_value }}">
+      <select name="method" style="width:auto;"><option value="cash">Cash</option><option value="bank">Bank transfer</option></select>
+      <button class="btn" type="submit">Pay all approved ({{ approved }})</button>
+    </form>
+    {% endif %}
+  </div>
+  <table class="t">
+    <thead><tr><th>Employee</th><th>Days</th><th>Absent / half / unpaid</th><th class="num">Earned</th><th class="num">Deductions</th><th class="num">Net pay</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for s in slips %}
+      <tr>
+        <td><b>{{ s.employee.full_name }}</b><br><small class="muted">{{ s.employee.department.name }}</small></td>
+        <td>{{ s.scheduled_days }} / {{ s.month_days }}{% if s.unmarked_days %}<br><small class="muted">{{ s.unmarked_days }} not marked</small>{% endif %}</td>
+        <td>{{ s.absent_days }} / {{ s.half_days }} / {{ s.unpaid_leave_days }}</td>
+        <td class="num">{{ s.earned|money }}</td>
+        <td class="num">{{ s.deduction|money }}</td>
+        <td class="num"><b>{{ s.net_pay|money }}</b></td>
+        <td><span class="chip {{ s.status }}">{{ s.get_status_display }}</span></td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'staff:payslip' s.pk %}">Open</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="8" class="muted">No payslips for this month yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

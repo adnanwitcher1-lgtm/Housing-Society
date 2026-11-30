@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - Azan Villas CRM{% endblock %}
+{% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+  <h2 style="margin-top:0;">{{ title }}</h2>
+  <p class="muted" style="margin-top:0;">If the phone number already exists, the new enquiry is added to the existing lead instead of creating a duplicate.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.name.id_for_label }}">Name</label>{{ form.name }}{{ form.name.errors }}</div>
+      <div class="form-row"><label for="{{ form.phone.id_for_label }}">Phone</label>{{ form.phone }}{{ form.phone.errors }}</div>
+      <div class="form-row"><label for="{{ form.email.id_for_label }}">Email (optional)</label>{{ form.email }}{{ form.email.errors }}</div>
+      <div class="form-row"><label for="{{ form.source.id_for_label }}">Source</label>{{ form.source }}{{ form.source.errors }}</div>
+      <div class="form-row"><label for="{{ form.interested_plot.id_for_label }}">Interested plot</label>{{ form.interested_plot }}{{ form.interested_plot.errors }}</div>
+      <div class="form-row"><label for="{{ form.interested_size.id_for_label }}">Interested size</label>{{ form.interested_size }}{{ form.interested_size.errors }}</div>
+      <div class="form-row"><label for="{{ form.budget.id_for_label }}">Budget (PKR)</label>{{ form.budget }}{{ form.budget.errors }}</div>
+      {% if form.assigned_to %}<div class="form-row"><label for="{{ form.assigned_to.id_for_label }}">Assign to</label>{{ form.assigned_to }}{{ form.assigned_to.errors }}</div>{% endif %}
+    </div>
+    <div class="form-row"><label for="{{ form.notes.id_for_label }}">Notes</label>{{ form.notes }}{{ form.notes.errors }}</div>
+    <button class="btn" type="submit">Save lead</button>
+    <a class="btn ghost" href="{% if lead %}{% url 'crm:lead_detail' lead.pk %}{% else %}{% url 'crm:lead_list' %}{% endif %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

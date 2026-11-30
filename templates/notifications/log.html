@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Notifications - Azan Villas{% endblock %}
+{% block extra_head %}
+<style>
+  .nt { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .nt th, .nt td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .nt th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .nt td.msg { max-width: 420px; }
+</style>
+{% endblock %}
+{% block content %}
+<h2 style="margin:0 0 4px;">Notifications</h2>
+<p class="muted" style="margin:0 0 14px;">Messages sent to customers, leads and staff. Run <code>python manage.py send_notifications</code> to queue reminders and send.</p>
+<div class="card" style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;">
+  <a class="btn {% if not status %}{% else %}ghost{% endif %}" href="{% url 'notifications:log' %}">All</a>
+  <a class="btn ghost" href="?status=pending">Pending ({{ counts.pending|default:0 }})</a>
+  <a class="btn ghost" href="?status=sent">Sent ({{ counts.sent|default:0 }})</a>
+  <a class="btn ghost" href="?status=failed">Failed ({{ counts.failed|default:0 }})</a>
+  <a class="btn ghost" href="?status=skipped">Skipped ({{ counts.skipped|default:0 }})</a>
+</div>
+<div class="card" style="overflow-x:auto;">
+  <table class="nt">
+    <thead><tr><th>When</th><th>Recipient</th><th>Channel</th><th>Kind</th><th>Message</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for n in items %}
+      <tr>
+        <td>{{ n.created_at|date:"d M, H:i" }}</td>
+        <td>{% if n.customer %}{{ n.customer.full_name }}{% elif n.lead %}{{ n.lead.name }}{% else %}-{% endif %}<br><small class="muted">{{ n.recipient }}</small></td>
+        <td>{{ n.get_channel_display }}</td>
+        <td>{{ n.get_kind_display }}</td>
+        <td class="msg">{{ n.body }}</td>
+        <td>{{ n.get_status_display }}{% if n.error %}<br><small class="muted">{{ n.error }}</small>{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="6" class="muted">No notifications yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,286 @@
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count, Q, Sum
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from accounts.permissions import module_required
+from society.models import Plot
+
+from .forms import BookingForm, CustomerForm
+from .models import Booking, Customer, Installment, Payment
+from .receipts import build_receipt_pdf
+from .services import (
+    add_months, cancel_booking, confirm_booking, record_payment, refund_payment, reject_payment, verify_payment,
+)
+
+
+# ---------- Customers (Module 5) ----------
+
+@module_required("customers_view")
+def customer_list(request):
+    query = request.GET.get("q", "").strip()
+    customers = Customer.objects.annotate(n_bookings=Count("bookings"))
+    if query:
+        customers = customers.filter(
+            Q(full_name__icontains=query) | Q(cnic__icontains=query) | Q(phone__icontains=query)
+        )
+    return render(request, "sales/customer_list.html", {"customers": customers, "q": query})
+
+
+@module_required("customers_manage")
+def customer_create(request):
+    form = CustomerForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        customer = form.save()
+        messages.success(request, f"Customer {customer.full_name} registered.")
+        if request.GET.get("next") == "booking":
+            url = f"/bookings/new/?customer={customer.pk}"
+            if request.GET.get("plot", "").isdigit():
+                url += f"&plot={request.GET['plot']}"
+            return redirect(url)
+        return redirect("sales:customer_detail", pk=customer.pk)
+    return render(request, "sales/customer_form.html", {"form": form, "title": "Register new customer"})
+
+
+@module_required("customers_manage")
+def customer_update(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    form = CustomerForm(request.POST or None, request.FILES or None, instance=customer)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Customer updated.")
+        return redirect("sales:customer_detail", pk=customer.pk)
+    return render(request, "sales/customer_form.html", {"form": form, "title": f"Edit {customer.full_name}"})
+
+
+@module_required("customers_view")
+def customer_detail(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    bookings = customer.bookings.select_related("plot__block__phase")
+    return render(request, "sales/customer_detail.html", {"customer": customer, "bookings": bookings})
+
+
+# ---------- Bookings (Module 4) + Installments (Module 6) ----------
+
+@module_required("bookings_view")
+def booking_list(request):
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "")
+    bookings = Booking.objects.select_related("customer", "plot")
+    if query:
+        bookings = bookings.filter(
+            Q(customer__full_name__icontains=query) | Q(plot__plot_number__icontains=query) | Q(customer__cnic__icontains=query)
+        )
+    if status in Booking.Status.values:
+        bookings = bookings.filter(status=status)
+    return render(request, "sales/booking_list.html", {
+        "bookings": bookings, "q": query, "selected_status": status, "statuses": Booking.Status.choices,
+    })
+
+
+@module_required("bookings_manage")
+def booking_create(request):
+    today = timezone.localdate()
+    initial = {"first_due_date": add_months(today, 1)}
+    plot_id, customer_id = request.GET.get("plot", ""), request.GET.get("customer", "")
+    if plot_id.isdigit():
+        plot = Plot.objects.filter(pk=plot_id, status=Plot.Status.AVAILABLE).first()
+        if plot:
+            initial.update(plot=plot.pk, total_price=plot.price)
+    if customer_id.isdigit():
+        initial["customer"] = customer_id
+
+    form = BookingForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        booking = form.save(commit=False)
+        booking.booked_by = request.user
+        try:
+            confirm_booking(booking)
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, f"Booking {booking.reference} confirmed for plot {booking.plot.plot_number}.")
+            return redirect("sales:booking_detail", pk=booking.pk)
+
+    plot_prices = {str(plot.pk): plot.price for plot in form.fields["plot"].queryset}
+    return render(request, "sales/booking_form.html", {"form": form, "plot_prices": plot_prices, "plot_id": plot_id})
+
+
+def _booking_context(booking):
+    installments = list(booking.installments.prefetch_related("payments"))
+    pending = [i for i in installments if i.status == "pending"]
+    overdue = [i for i in installments if i.is_overdue]
+    return {
+        "booking": booking,
+        "installments": installments,
+        "overdue_count": len(overdue),
+        "late_fee_total": sum(i.late_fee for i in overdue),
+        "next_due": pending[0] if pending else None,
+    }
+
+
+@module_required("bookings_view")
+def booking_detail(request, pk):
+    booking = get_object_or_404(Booking.objects.select_related("customer", "plot__block__phase"), pk=pk)
+    return render(request, "sales/booking_detail.html", _booking_context(booking))
+
+
+@module_required("bookings_manage")
+@require_POST
+def booking_cancel(request, pk):
+    booking = get_object_or_404(Booking, pk=pk)
+    if booking.status == Booking.Status.CONFIRMED:
+        cancel_booking(booking, request.POST.get("reason", "").strip())
+        messages.success(request, f"Booking {booking.reference} cancelled and plot {booking.plot.plot_number} is available again.")
+    return redirect("sales:booking_detail", pk=booking.pk)
+
+
+@module_required("bookings_view")
+def booking_print(request, pk):
+    booking = get_object_or_404(Booking.objects.select_related("customer", "plot__block__phase__society"), pk=pk)
+    return render(request, "sales/booking_print.html", _booking_context(booking))
+
+
+@module_required("bookings_view")
+def installment_statement(request, pk):
+    booking = get_object_or_404(Booking.objects.select_related("customer", "plot__block__phase__society"), pk=pk)
+    context = _booking_context(booking)
+    context["today"] = timezone.localdate()
+    return render(request, "sales/statement_print.html", context)
+
+
+# ---------- Payments & receipts (Module 7) ----------
+
+def _first_error(error: ValidationError) -> str:
+    return " ".join(error.messages)
+
+
+@module_required("payments_view")
+def payment_list(request):
+    today = timezone.localdate()
+    flt = request.GET.get("f", "all")
+    items = Installment.objects.filter(booking__status=Booking.Status.CONFIRMED).select_related(
+        "booking__customer", "booking__plot"
+    ).prefetch_related("payments")
+    if flt == "pending":
+        items = items.filter(status=Installment.Status.PENDING, due_date__gte=today)
+    elif flt == "overdue":
+        items = items.filter(status=Installment.Status.PENDING, due_date__lt=today)
+    elif flt == "paid":
+        items = items.filter(status=Installment.Status.PAID)
+    else:
+        flt = "all"
+        # Hide the far future: show anything paid, overdue or due in the next 45 days.
+        items = items.filter(Q(status=Installment.Status.PAID) | Q(due_date__lte=add_months(today, 1) ))
+    items = items.order_by("-due_date")[:200]
+
+    pending_payments = Payment.objects.filter(status=Payment.Status.PENDING).select_related(
+        "booking__customer", "booking__plot", "installment"
+    )
+    pending_items = Installment.objects.filter(booking__status=Booking.Status.CONFIRMED, status=Installment.Status.PENDING)
+    receivable = sum(i.amount_due for i in pending_items)
+    inflow_today = Payment.objects.filter(status=Payment.Status.VERIFIED, paid_on=today).aggregate(t=Sum("amount"))["t"] or 0
+    inflow_month = Payment.objects.filter(
+        status=Payment.Status.VERIFIED, paid_on__year=today.year, paid_on__month=today.month
+    ).aggregate(t=Sum("amount"))["t"] or 0
+
+    rows = []
+    for item in items:
+        awaiting = next((p for p in item.payments.all() if p.status == Payment.Status.PENDING), None)
+        verified = next((p for p in item.payments.all() if p.status == Payment.Status.VERIFIED), None)
+        rows.append({"item": item, "awaiting": awaiting, "verified": verified})
+
+    return render(request, "sales/payment_list.html", {
+        "rows": rows, "flt": flt, "pending_payments": pending_payments, "receivable": receivable,
+        "inflow_today": inflow_today, "inflow_month": inflow_month,
+        "overdue_count": pending_items.filter(due_date__lt=today).count(),
+    })
+
+
+@module_required("payments_record")
+def payment_record(request, installment_id):
+    item = get_object_or_404(
+        Installment.objects.select_related("booking__customer", "booking__plot"), pk=installment_id
+    )
+    if request.method == "POST":
+        try:
+            payment = record_payment(item, request.POST.get("method", ""), request.POST.get("reference", ""), request.user)
+        except ValidationError as error:
+            messages.error(request, _first_error(error))
+        else:
+            if payment.status == Payment.Status.VERIFIED:
+                messages.success(request, f"Payment received. Receipt {payment.receipt_no} is ready.")
+            else:
+                messages.success(request, f"Payment {payment.receipt_no} recorded and waiting for verification.")
+            return redirect(request.POST.get("next") or "sales:payment_list")
+    return render(request, "sales/payment_form.html", {
+        "item": item, "methods": Payment.Method.choices, "next": request.GET.get("next", ""),
+    })
+
+
+def _payment_action(request, pk, action, success):
+    payment = get_object_or_404(Payment, pk=pk)
+    try:
+        if action == "verify":
+            verify_payment(payment, request.user)
+        elif action == "reject":
+            reject_payment(payment, request.POST.get("reason", ""))
+        else:
+            refund_payment(payment, request.POST.get("reason", ""))
+    except ValidationError as error:
+        messages.error(request, _first_error(error))
+    else:
+        messages.success(request, success.format(no=payment.receipt_no))
+    return redirect(request.POST.get("next") or "sales:payment_list")
+
+
+@module_required("payments_verify")
+@require_POST
+def payment_verify(request, pk):
+    return _payment_action(request, pk, "verify", "Payment {no} verified.")
+
+
+@module_required("payments_verify")
+@require_POST
+def payment_reject(request, pk):
+    return _payment_action(request, pk, "reject", "Payment {no} rejected. The installment is due again.")
+
+
+@module_required("payments_verify")
+@require_POST
+def payment_refund(request, pk):
+    return _payment_action(request, pk, "refund", "Payment {no} refunded. The installment is due again.")
+
+
+def _verify_url(request, payment):
+    base = getattr(settings, "SITE_URL", "").rstrip("/")
+    path = reverse("sales:receipt_verify", args=[payment.token])
+    return f"{base}{path}" if base else request.build_absolute_uri(path)
+
+
+def receipt_pdf(request, pk):
+    """Staff with payments access, or the resident who owns the booking."""
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    payment = get_object_or_404(
+        Payment.objects.select_related("booking__customer", "booking__plot__block__phase__society", "installment"), pk=pk
+    )
+    is_owner = payment.booking.customer.user_id == request.user.id
+    if not (is_owner or request.user.has_module("payments_view")):
+        raise PermissionDenied
+    pdf = build_receipt_pdf(payment, _verify_url(request, payment))
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="{payment.receipt_no}.pdf"'
+    return response
+
+
+def receipt_verify(request, token):
+    """Public page the receipt's QR code opens. Shows only non-sensitive facts."""
+    payment = get_object_or_404(Payment.objects.select_related("booking__plot__block__phase__society"), token=token)
+    return render(request, "sales/receipt_verify.html", {"payment": payment, "society": payment.booking.plot.block.phase.society})

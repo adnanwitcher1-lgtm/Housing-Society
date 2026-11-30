@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Property Transfer - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>In progress</small><b style="color:var(--orange);">{{ open_count }}</b></div>
+  <div class="stat"><small>Waiting for admin</small><b style="color:var(--blue);">{{ awaiting_approval }}</b></div>
+  <div class="stat"><small>Completed</small><b style="color:var(--green);">{{ completed_count }}</b></div>
+  <div class="stat"><small>Rejected</small><b>{{ rejected_count }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Property Transfer (Module 8)</h2>
+      <span class="muted">Request, dues clearance, fee, approval and transfer letter.</span>
+    </div>
+    {% if user|can:"transfers_manage" %}<a class="btn" href="{% url 'operations:transfer_create' %}">+ New transfer request</a>{% endif %}
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Plot, owner or CNIC">
+    <select name="status" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All stages</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn ghost" type="submit">Search</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Transfer</th><th>Plot</th><th>From</th><th>To</th><th class="num">Fee</th><th>Stage</th><th></th></tr></thead>
+    <tbody>
+    {% for t in transfers %}
+      <tr>
+        <td><b>{{ t.reference }}</b><br><small class="muted">{{ t.created_at|date:"d M Y" }}</small></td>
+        <td>{{ t.booking.plot.plot_number }}<br><small class="muted">{{ t.booking.reference }}</small></td>
+        <td>{{ t.from_customer.full_name }}</td>
+        <td>{{ t.new_owner_name }}<br><small class="muted">{{ t.new_owner_cnic }}</small></td>
+        <td class="num">{{ t.fee_amount|money }}</td>
+        <td><span class="chip {{ t.status }}">{{ t.get_status_display }}</span></td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'operations:transfer_detail' t.pk %}">Open</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted">No transfer requests.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

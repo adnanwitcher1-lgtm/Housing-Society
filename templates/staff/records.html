@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Records - {{ e.full_name }} - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "staff/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>Average rating</small><b>{% if summary.avg_rating %}{{ summary.avg_rating }} / 5{% else %}-{% endif %}</b></div>
+  <div class="stat"><small>Reviews</small><b>{{ summary.reviews }}</b></div>
+  <div class="stat"><small>Awards</small><b style="color:var(--green);">{{ summary.awards }}</b></div>
+  <div class="stat"><small>Warnings</small><b style="color:var(--red);">{{ summary.warnings }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">{{ e.full_name }} &mdash; performance &amp; records</h2>
+      <span class="muted">{{ e.code }} &bull; {{ e.designation.name }}, {{ e.department.name }} &bull; salary {{ e.basic_salary|money }}</span></div>
+    <a class="btn ghost" href="{% url 'staff:employee' e.pk %}">&larr; Profile</a>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <select name="kind" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All records</option>
+      {% for value, label in kinds %}<option value="{{ value }}" {% if selected_kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </form>
+  <table class="t">
+    <thead><tr><th>Date</th><th>Type</th><th>Record</th><th>Rating</th><th>By</th></tr></thead>
+    <tbody>
+    {% for r in items %}
+      <tr>
+        <td>{{ r.date|date:"d M Y" }}</td>
+        <td>{{ r.get_kind_display }}</td>
+        <td><b>{{ r.title }}</b>{% if r.period_label %} <small class="muted">({{ r.period_label }})</small>{% endif %}{% if r.details %}<br><small class="muted">{{ r.details }}</small>{% endif %}</td>
+        <td>{% if r.rating %}{{ r.rating }} / 5{% else %}-{% endif %}</td>
+        <td>{% if r.created_by %}{{ r.created_by.get_full_name|default:r.created_by.username }}{% else %}System{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="muted">No records yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card" style="margin-top:20px;max-width:900px;">
+  <h3 style="margin-top:0;">Add a review, award, warning or note</h3>
+  <form method="post" action="{% url 'staff:records_action' e.pk 'add' %}">
+    {% csrf_token %}
+    <div class="two-col">
+      <div class="form-row"><label>Type</label><select class="input" name="kind">{% for value, label in manual_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="form-row"><label>Title</label><input class="input" type="text" name="title" maxlength="120" required></div>
+      <div class="form-row"><label>Rating (reviews only, 1 to 5)</label><input class="input" type="number" name="rating" min="1" max="5"></div>
+      <div class="form-row"><label>Review period (optional)</label><input class="input" type="text" name="period_label" maxlength="40" placeholder="Q1 2026"></div>
+      <div class="form-row"><label>Date</label><input class="input" type="date" name="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+      <div class="form-row"><label>Details</label><input class="input" type="text" name="details" maxlength="500"></div>
+    </div>
+    <button class="btn" type="submit">Add record</button>
+  </form>
+</div>
+
+{% if e.status == 'active' %}
+<div class="two-col" style="margin-top:20px;">
+  <div class="card">
+    <h3 style="margin-top:0;">Change salary</h3>
+    <p class="muted" style="margin-top:0;">Applies to payslips generated after this. Approved or paid payslips do not change.</p>
+    <form method="post" action="{% url 'staff:records_action' e.pk 'salary' %}">
+      {% csrf_token %}
+      <div class="form-row"><label>New basic salary (PKR per month)</label><input class="input" type="number" name="new_salary" min="1" required></div>
+      <div class="form-row"><label>Effective date</label><input class="input" type="date" name="effective_date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+      <div class="form-row"><label>Reason</label><input class="input" type="text" name="reason" maxlength="200" required></div>
+      <button class="btn" type="submit">Change salary</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0;">Promotion / transfer</h3>
+    <p class="muted" style="margin-top:0;">The department follows the new designation.</p>
+    <form method="post" action="{% url 'staff:records_action' e.pk 'designation' %}">
+      {% csrf_token %}
+      <div class="form-row"><label>New designation</label>
+        <select class="input" name="designation">{% for g in designations %}<option value="{{ g.pk }}">{{ g.name }} ({{ g.department.name }})</option>{% endfor %}</select></div>
+      <div class="form-row"><label>Reason (optional)</label><input class="input" type="text" name="reason" maxlength="200"></div>
+      <button class="btn" type="submit">Change designation</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

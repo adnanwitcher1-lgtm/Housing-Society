@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Maintenance billing - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>Billed</small><b>{{ billed|money }}</b></div>
+  <div class="stat"><small>Collected</small><b style="color:var(--green);">{{ collected|money }}</b></div>
+  <div class="stat"><small>Pending</small><b style="color:var(--orange);">{{ pending|money }}</b></div>
+  <div class="stat"><small>Overdue</small><b style="color:var(--red);">{{ overdue|money }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Maintenance billing (Module 10)</h2>
+      <span class="muted">Monthly bills for plots that have been handed over.</span>
+    </div>
+    <a class="btn ghost" href="{% url 'operations:maintenance_expenses' %}">Expenses &amp; fund</a>
+  </div>
+  {% if can_manage %}
+  <form method="post" action="{% url 'operations:maintenance_generate' %}" class="toolbar" style="justify-content:flex-start;">
+    {% csrf_token %}
+    <input class="input" type="month" name="month" value="{{ default_month }}" style="width:auto;">
+    <button class="btn" type="submit">Generate bills for this month</button>
+    <span class="muted">Safe to run twice: a plot is billed once per month.</span>
+  </form>
+  {% endif %}
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="month" name="month" value="{{ month_value }}" style="width:auto;">
+    <a class="btn ghost sm" href="?month=all">All months</a>
+    <select name="status" onchange="this.form.submit()" style="width:auto;">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Plot, owner or CNIC">
+    <button class="btn ghost" type="submit">Filter</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Bill</th><th>Plot</th><th>Owner</th><th>Month</th><th>Due</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for b in bills %}
+      <tr>
+        <td><b>{{ b.reference }}</b></td>
+        <td>{{ b.plot.plot_number }}</td>
+        <td>{{ b.customer.full_name }}</td>
+        <td>{{ b.month_label }}</td>
+        <td>{{ b.due_date|date:"d M Y" }}</td>
+        <td class="num">{{ b.amount|money }}</td>
+        <td>{% if b.is_overdue %}<span class="chip overdue">Overdue {{ b.days_overdue }}d</span>{% else %}<span class="chip {{ b.status }}">{{ b.get_status_display }}</span>{% endif %}</td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'operations:maintenance_bill' b.pk %}">Open</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="muted">No bills for this selection.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

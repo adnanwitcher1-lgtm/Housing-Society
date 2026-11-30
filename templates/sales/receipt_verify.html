@@ -1,0 +1,33 @@
+{% load pkr %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt verification</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #f8f7f4; margin: 0; padding: 24px; color: #0f172a; }
+  .box { max-width: 460px; margin: 40px auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 28px; text-align: center; }
+  .ok { color: #059669; } .warn { color: #d97706; } .bad { color: #dc2626; }
+  h1 { margin: 6px 0; font-size: 22px; }
+  dl { text-align: left; display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin: 22px 0 0; }
+  dt { color: #64748b; } dd { margin: 0; font-weight: 600; }
+  small { color: #64748b; }
+</style>
+</head>
+<body>
+<div class="box">
+  {% if payment.status == 'verified' %}<div class="ok" style="font-size:44px;">&#10003;</div><h1 class="ok">Valid receipt</h1>
+  {% elif payment.status == 'pending' %}<div class="warn" style="font-size:44px;">&#9203;</div><h1 class="warn">Payment awaiting verification</h1>
+  {% else %}<div class="bad" style="font-size:44px;">&#10007;</div><h1 class="bad">Receipt cancelled / refunded</h1>{% endif %}
+  <small>{{ society.name }}</small>
+  <dl>
+    <dt>Receipt no.</dt><dd>{{ payment.receipt_no }}</dd>
+    <dt>Plot</dt><dd>{{ payment.booking.plot.plot_number }}</dd>
+    <dt>Installment</dt><dd>#{{ payment.installment.number }}</dd>
+    <dt>Amount</dt><dd>{{ payment.amount|money }}</dd>
+    <dt>Date</dt><dd>{{ payment.paid_on }}</dd>
+    <dt>Method</dt><dd>{{ payment.get_method_display }}</dd>
+  </dl>
+</div>
+</body>
+</html>

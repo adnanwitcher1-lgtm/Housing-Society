@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Society legal documents - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "documents/_style.html" %}{% endblock %}
+{% block content %}
+{% if attention %}
+<div class="card" style="margin-bottom:18px;border-color:var(--orange);">
+  <b>{{ attention }} document(s) need attention</b> &mdash; expired or expiring within {{ warn_days }} days. Upload the renewed copy and archive the old one.
+</div>
+{% endif %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Society legal documents</h2>
+      <span class="muted">Registration, authority approvals, layout plan and other paperwork. Visible to the admin only.</span></div>
+    <div style="display:flex;gap:8px;">
+      <a class="btn" href="{% url 'documents:legal_new' %}">+ Upload document</a>
+      <a class="btn ghost" href="{% url 'documents:home' %}">&larr; Documents</a>
+    </div>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Title or notes">
+    <select name="category" style="width:auto;">
+      <option value="">All categories</option>
+      {% for value, label in categories %}<option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="show" style="width:auto;">
+      <option value="">Current documents</option>
+      <option value="archived" {% if show == "archived" %}selected{% endif %}>Archived</option>
+    </select>
+    <button class="btn ghost" type="submit">Filter</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Document</th><th>Category</th><th>Issued</th><th>Expiry</th><th>Uploaded</th><th></th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+      <tr>
+        <td><b>{{ d.title }}</b>{% if d.notes %}<br><small class="muted">{{ d.notes }}</small>{% endif %}</td>
+        <td>{{ d.get_category_display }}</td>
+        <td>{{ d.issued_on|date:"d M Y"|default:"-" }}</td>
+        <td>{% if d.expires_on %}{{ d.expires_on|date:"d M Y" }} <span class="chip {{ d.expiry_state }}">{% if d.expiry_state == 'expired' %}Expired{% elif d.expiry_state == 'expiring' %}{{ d.days_left }} day(s) left{% else %}OK{% endif %}</span>{% else %}<span class="muted">No expiry</span>{% endif %}</td>
+        <td>{{ d.uploaded_at|date:"d M Y" }}<br><small class="muted">{% if d.uploaded_by %}{{ d.uploaded_by.get_full_name|default:d.uploaded_by.username }}{% else %}-{% endif %}</small></td>
+        <td class="num">
+          <a class="btn ghost sm" href="{% url 'documents:legal_download' d.pk %}">Download</a>
+          <form method="post" action="{% url 'documents:legal_archive' d.pk %}" style="display:inline;margin:0;">{% csrf_token %}<button class="btn ghost sm" type="submit">{% if d.is_archived %}Restore{% else %}Archive{% endif %}</button></form>
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="muted">No documents here yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

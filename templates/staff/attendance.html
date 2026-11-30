@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Attendance - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "staff/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Attendance &mdash; {{ day|date:"l, d M Y" }}</h2><span class="muted">Leave an employee blank to keep their record as it is. Leave days come from approved leave.</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn ghost" href="?date={{ prev_day|date:'Y-m-d' }}">&larr; Previous day</a>
+      {% if next_day %}<a class="btn ghost" href="?date={{ next_day|date:'Y-m-d' }}">Next day &rarr;</a>{% endif %}
+      <a class="btn ghost" href="{% url 'staff:employees' %}">Staff</a>
+    </div>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" style="width:auto;">
+    <button class="btn ghost" type="submit">Go</button>
+  </form>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+    <table class="t">
+      <thead><tr><th>Employee</th><th>Department</th><th>Attendance</th><th>Note</th></tr></thead>
+      <tbody>
+      {% for e, a in sheet %}
+        <tr>
+          <td><b>{{ e.full_name }}</b><br><small class="muted">{{ e.code }}</small></td>
+          <td>{{ e.department.name }}</td>
+          {% if a and a.status == 'leave' %}
+          <td><span class="chip leave">On leave</span></td><td class="muted">{{ a.note }}</td>
+          {% elif can_mark %}
+          <td><select name="status_{{ e.pk }}" style="width:auto;">
+            <option value="">-</option>
+            {% for value, label in statuses %}<option value="{{ value }}" {% if a and a.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></td>
+          <td><input class="input" type="text" name="note_{{ e.pk }}" value="{% if a %}{{ a.note }}{% endif %}" maxlength="200"></td>
+          {% else %}
+          <td>{% if a %}<span class="chip {{ a.status }}">{{ a.get_status_display }}</span>{% else %}<span class="muted">Not marked</span>{% endif %}</td><td class="muted">{% if a %}{{ a.note }}{% endif %}</td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="muted">Nobody was employed on this day.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if can_mark and sheet %}<p style="margin-top:14px;"><button class="btn" type="submit">Save attendance</button></p>{% endif %}
+  </form>
+</div>
+{% endblock %}

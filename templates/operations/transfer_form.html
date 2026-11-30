@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}New transfer - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+  <h2 style="margin-top:0;">New transfer request</h2>
+  <p class="muted" style="margin-top:0;">Stage 1 of 5. The transfer fee is calculated automatically from the booking.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-row"><label for="{{ form.booking.id_for_label }}">{{ form.booking.label }}</label>{{ form.booking }}{{ form.booking.errors }}</div>
+    <h3 class="section-title">New owner</h3>
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.new_owner_name.id_for_label }}">{{ form.new_owner_name.label }}</label>{{ form.new_owner_name }}{{ form.new_owner_name.errors }}</div>
+      <div class="form-row"><label for="{{ form.new_owner_cnic.id_for_label }}">{{ form.new_owner_cnic.label }}</label>{{ form.new_owner_cnic }}<small class="muted">{{ form.new_owner_cnic.help_text }}</small>{{ form.new_owner_cnic.errors }}</div>
+      <div class="form-row"><label for="{{ form.new_owner_phone.id_for_label }}">{{ form.new_owner_phone.label }}</label>{{ form.new_owner_phone }}{{ form.new_owner_phone.errors }}</div>
+      <div class="form-row"><label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>{{ form.reason }}{{ form.reason.errors }}</div>
+    </div>
+    <div class="form-row"><label for="{{ form.new_owner_address.id_for_label }}">{{ form.new_owner_address.label }}</label>{{ form.new_owner_address }}{{ form.new_owner_address.errors }}</div>
+    <button class="btn" type="submit">Create transfer request</button>
+    <a class="btn ghost" href="{% url 'operations:transfer_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

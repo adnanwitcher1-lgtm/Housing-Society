@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}{{ b.reference }} - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">{{ b.reference }} &mdash; Plot {{ b.plot.plot_number }}
+        {% if b.is_overdue %}<span class="chip overdue">Overdue {{ b.days_overdue }}d</span>{% else %}<span class="chip {{ b.status }}">{{ b.get_status_display }}</span>{% endif %}</h2>
+      <span class="muted">{{ b.plot.size_label }} &bull; {{ b.plot.block.phase.name }} ({{ b.plot.block.name }}) &bull; {{ b.month_label }}</span>
+    </div>
+    <a class="btn ghost" href="{% url 'operations:maintenance_list' %}">&larr; Bills</a>
+  </div>
+  <dl class="details" style="grid-template-columns:140px 1fr;">
+    <dt>Owner</dt><dd>{{ b.customer.full_name }} ({{ b.customer.phone }})</dd>
+    <dt>Amount</dt><dd><b>{{ b.amount|money }}</b></dd>
+    <dt>Due date</dt><dd>{{ b.due_date|date:"d M Y" }}</dd>
+    {% if b.status == 'paid' %}
+    <dt>Paid</dt><dd>{{ b.paid_on|date:"d M Y" }} by {{ b.get_method_display }}{% if b.payment_reference %} ({{ b.payment_reference }}){% endif %}{% if b.received_by %}, received by {{ b.received_by.get_full_name|default:b.received_by.username }}{% endif %}</dd>
+    {% elif b.status == 'waived' %}
+    <dt>Waived</dt><dd>{{ b.waive_reason }}</dd>
+    {% endif %}
+  </dl>
+</div>
+
+{% if b.status == 'unpaid' %}
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin-top:0;">Receive payment</h3>
+  {% if can_collect %}
+  <form method="post" action="{% url 'operations:maintenance_bill_action' b.pk 'pay' %}" style="display:flex;gap:10px;flex-wrap:wrap;">
+    {% csrf_token %}
+    <select name="method" style="width:auto;">{% for value, label in methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    <input class="input" type="text" name="reference" placeholder="Reference / cheque no. (optional)" style="max-width:300px;">
+    <button class="btn" type="submit">Record {{ b.amount|money }} received</button>
+  </form>
+  {% else %}<p class="muted">You can view this bill but not record payments.</p>{% endif %}
+  {% if can_waive %}
+  <form method="post" action="{% url 'operations:maintenance_bill_action' b.pk 'waive' %}" onsubmit="return confirm('Waive this bill?');" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;border-top:1px solid var(--line);padding-top:16px;">
+    {% csrf_token %}
+    <input class="input" type="text" name="reason" placeholder="Reason for waiving (required)" style="max-width:360px;">
+    <button class="btn red" type="submit">Waive bill</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

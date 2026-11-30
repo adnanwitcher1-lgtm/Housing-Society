@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document verification</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #f8f7f4; margin: 0; padding: 24px; color: #0f172a; }
+  .box { max-width: 480px; margin: 40px auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 28px; text-align: center; }
+  .ok { color: #059669; } .warn { color: #d97706; } .bad { color: #dc2626; }
+  h1 { margin: 6px 0; font-size: 22px; }
+  dl { text-align: left; display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin: 22px 0 0; }
+  dt { color: #64748b; } dd { margin: 0; font-weight: 600; }
+  small { color: #64748b; }
+</style>
+</head>
+<body>
+<div class="box">
+  {% if doc.state == 'valid' %}<div class="ok" style="font-size:44px;">&#10003;</div><h1 class="ok">Valid document</h1>
+  {% elif doc.state == 'expired' %}<div class="warn" style="font-size:44px;">&#9203;</div><h1 class="warn">Expired document</h1>
+  {% else %}<div class="bad" style="font-size:44px;">&#10007;</div><h1 class="bad">Revoked document</h1>{% endif %}
+  <small>{{ society.name }}</small>
+  <dl>
+    <dt>Document</dt><dd>{{ doc.get_doc_type_display }}</dd>
+    <dt>Number</dt><dd>{{ doc.number }}</dd>
+    <dt>Plot</dt><dd>{{ doc.plot_label }}</dd>
+    <dt>Holder</dt><dd>{{ masked_name }}</dd>
+    {% if doc.purpose %}<dt>Purpose</dt><dd>{{ doc.purpose }}</dd>{% endif %}
+    <dt>Issued on</dt><dd>{{ doc.issued_at|date:"d M Y" }}</dd>
+    {% if doc.valid_until %}<dt>Valid until</dt><dd>{{ doc.valid_until|date:"d M Y" }}</dd>{% endif %}
+    {% if doc.status == 'revoked' %}<dt>Revoked on</dt><dd>{{ doc.revoked_at|date:"d M Y" }}</dd>{% endif %}
+  </dl>
+  <p><small>Only a document that shows &ldquo;Valid&rdquo; here is genuine and in force.</small></p>
+</div>
+</body>
+</html>

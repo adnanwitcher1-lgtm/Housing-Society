@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Documents - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "documents/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Documents (Module 15)</h2>
+      <span class="muted">Allotment letters, sale agreements and NOCs. Every document carries a QR code for verification.</span></div>
+    {% if user|can:"documents_legal" %}<a class="btn ghost" href="{% url 'documents:legal' %}">Society legal documents</a>{% endif %}
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Plot, owner name or CNIC">
+    <select name="type" style="width:auto;">
+      <option value="">All document types</option>
+      {% for value, label in types %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn" type="submit">Find</button>
+  </form>
+  {% if q %}
+  <h3 class="section-title" style="margin-top:0;">Bookings matching &ldquo;{{ q }}&rdquo;</h3>
+  <table class="t" style="margin-bottom:20px;">
+    <tbody>
+    {% for b in bookings %}
+      <tr><td><b>{{ b.reference }}</b></td><td>Plot {{ b.plot.plot_number }}</td><td>{{ b.customer.full_name }}</td>
+          <td class="num"><a class="btn ghost sm" href="{% url 'documents:booking' b.pk %}">Open documents</a></td></tr>
+    {% empty %}<tr><td class="muted">No confirmed booking matches.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <h3 class="section-title" style="margin-top:0;">Issued documents</h3>
+  <table class="t">
+    <thead><tr><th>Number</th><th>Type</th><th>Plot</th><th>Holder</th><th>Issued</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+      <tr>
+        <td><b>{{ d.number }}</b></td>
+        <td>{{ d.get_doc_type_display }}{% if d.purpose %}<br><small class="muted">{{ d.purpose }}</small>{% endif %}</td>
+        <td>{{ d.plot_label }}</td>
+        <td>{{ d.holder_name }}</td>
+        <td>{{ d.issued_at|date:"d M Y" }}{% if d.valid_until %}<br><small class="muted">valid until {{ d.valid_until|date:"d M Y" }}</small>{% endif %}</td>
+        <td><span class="chip {{ d.state }}">{{ d.state|title }}</span></td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'documents:pdf' d.pk %}" target="_blank">PDF</a>
+            <a class="btn ghost sm" href="{% url 'documents:booking' d.booking_id %}">Booking</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="muted">No documents issued yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

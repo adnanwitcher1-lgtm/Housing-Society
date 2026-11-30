@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Payments - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="grid c4">
+  <div class="card kpi"><small>Cash &amp; bank inflow today</small><div class="num" style="color:var(--green);">{{ inflow_today|money }}</div><span class="muted">Verified payments only</span></div>
+  <div class="card kpi"><small>Collected this month</small><div class="num">{{ inflow_month|money }}</div></div>
+  <div class="card kpi"><small>Total receivable installments</small><div class="num" style="color:var(--orange);">{{ receivable|money }}</div><span class="muted">Includes late fees on overdue installments</span></div>
+  <div class="card kpi"><small>Overdue installments</small><div class="num" style="color:var(--red);">{{ overdue_count }}</div><span class="muted">{{ pending_payments|length }} payment(s) waiting for verification</span></div>
+</div>
+
+{% if pending_payments and user|can:"payments_verify" %}
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin-top:0;">Payments waiting for verification</h3>
+  <table class="t">
+    <thead><tr><th>Receipt</th><th>Customer &amp; plot</th><th>Method / reference</th><th class="num">Amount</th><th></th></tr></thead>
+    <tbody>
+    {% for p in pending_payments %}
+      <tr>
+        <td>{{ p.receipt_no }}<br><small class="muted">{{ p.paid_on }}</small></td>
+        <td><b>{{ p.booking.customer.full_name }}</b><br><small class="muted">Plot {{ p.booking.plot.plot_number }} &bull; installment #{{ p.installment.number }}</small></td>
+        <td>{{ p.get_method_display }}<br><small class="muted">{{ p.reference }}</small></td>
+        <td class="num">{{ p.amount|money }}</td>
+        <td class="num" style="white-space:nowrap;">
+          <form method="post" action="{% url 'sales:payment_verify' p.pk %}" style="display:inline;">{% csrf_token %}<button class="btn" type="submit">Verify</button></form>
+          <form method="post" action="{% url 'sales:payment_reject' p.pk %}" style="display:inline;" onsubmit="return confirm('Reject this payment? The installment will become due again.');">{% csrf_token %}<button class="btn ghost" type="submit">Reject</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:20px;">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Installment Schedule &amp; Payment Verification (Module 7)</h2>
+      <span class="muted">Record payments and print QR receipts. Cash and bank transfers are verified instantly; cheques and online payments wait for verification.</span>
+    </div>
+    <div class="filterbox">
+      <a class="btn {% if flt == 'all' %}{% else %}ghost{% endif %}" href="?f=all" style="{% if flt != 'all' %}border:0;{% endif %}">Recent</a>
+      <a class="btn {% if flt == 'pending' %}{% else %}ghost{% endif %}" href="?f=pending" style="{% if flt != 'pending' %}border:0;{% endif %}">Pending</a>
+      <a class="btn {% if flt == 'overdue' %}{% else %}ghost{% endif %}" href="?f=overdue" style="{% if flt != 'overdue' %}border:0;{% endif %}">Overdue</a>
+      <a class="btn {% if flt == 'paid' %}{% else %}ghost{% endif %}" href="?f=paid" style="{% if flt != 'paid' %}border:0;{% endif %}">Paid</a>
+    </div>
+  </div>
+  <table class="t">
+    <thead><tr><th>Invoice</th><th>Customer &amp; plot</th><th>Installment</th><th>Due date</th><th class="num">Amount (PKR)</th><th>Status</th><th class="num">Action</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      {% with i=row.item %}
+      <tr>
+        <td><code>{{ i.invoice_no }}</code></td>
+        <td><b>{{ i.booking.customer.full_name }}</b><br><small class="muted">Plot {{ i.booking.plot.plot_number }} ({{ i.booking.plot.size_label }})</small></td>
+        <td>#{{ i.number }} of {{ i.booking.num_installments }}</td>
+        <td>{{ i.due_date }}</td>
+        <td class="num"><b>{% if i.status == 'pending' %}{{ i.amount_due|money }}{% else %}{{ i.amount|money }}{% endif %}</b>{% if i.late_fee and i.status == 'pending' %}<br><small style="color:var(--red);">incl. {{ i.late_fee|money }} late fee</small>{% endif %}</td>
+        <td>
+          {% if row.awaiting %}<span class="chip pending">Verifying</span>
+          {% else %}<span class="chip {{ i.css_class }}">{{ i.display_status }}</span>{% endif %}
+        </td>
+        <td class="num" style="white-space:nowrap;">
+          {% if row.verified %}
+            <a class="btn ghost" href="{% url 'sales:receipt_pdf' row.verified.pk %}" target="_blank">QR Receipt</a>
+            {% if user|can:"payments_verify" %}
+            <form method="post" action="{% url 'sales:payment_refund' row.verified.pk %}" style="display:inline;" onsubmit="return confirm('Refund this payment? The installment will become due again.');">{% csrf_token %}<button class="btn ghost" type="submit">Refund</button></form>
+            {% endif %}
+          {% elif i.status == 'pending' and not row.awaiting and user|can:"payments_record" %}
+            <a class="btn" href="{% url 'sales:payment_record' i.pk %}">Record Payment</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endwith %}
+    {% empty %}
+      <tr><td colspan="7" class="muted">No installments match this filter.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

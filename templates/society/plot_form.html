@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card" style="max-width:720px;">
+  <h2 style="margin-top:0;">{{ title }}</h2>
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="form-row">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
+      {{ field.errors }}
+    </div>
+    {% endfor %}
+    <button class="btn" type="submit">Save</button>
+    <a class="btn ghost" href="{% url 'society:plot_map' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

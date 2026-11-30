@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}{{ e.full_name }} - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "staff/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">{{ e.full_name }} <span class="chip {{ e.status }}">{{ e.get_status_display }}</span></h2>
+      <span class="muted">{{ e.code }} &bull; {{ e.designation.name }}, {{ e.department.name }}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% if can_manage %}<a class="btn ghost" href="{% url 'staff:employee_edit' e.pk %}">Edit</a>{% endif %}
+      {% if user|can:"staff_records" %}<a class="btn ghost" href="{% url 'staff:records' e.pk %}">Performance &amp; records</a>{% endif %}
+      <a class="btn ghost" href="{% url 'staff:employees' %}">&larr; Staff</a>
+    </div>
+  </div>
+  <div class="two-col">
+    <dl class="details" style="grid-template-columns:130px 1fr;">
+      <dt>CNIC</dt><dd>{{ e.cnic }}</dd>
+      <dt>Phone</dt><dd>{{ e.phone }}</dd>
+      {% if e.email %}<dt>Email</dt><dd>{{ e.email }}</dd>{% endif %}
+      {% if e.address %}<dt>Address</dt><dd>{{ e.address }}</dd>{% endif %}
+      {% if e.date_of_birth %}<dt>Date of birth</dt><dd>{{ e.date_of_birth|date:"d M Y" }}</dd>{% endif %}
+      {% if e.emergency_name %}<dt>Emergency</dt><dd>{{ e.emergency_name }} ({{ e.emergency_phone }})</dd>{% endif %}
+    </dl>
+    <dl class="details" style="grid-template-columns:130px 1fr;">
+      <dt>Joined</dt><dd>{{ e.join_date|date:"d M Y" }}</dd>
+      {% if e.leave_date %}<dt>Left</dt><dd>{{ e.leave_date|date:"d M Y" }}</dd>{% endif %}
+      <dt>Basic salary</dt><dd>{{ e.basic_salary|money }} per month</dd>
+      <dt>Login</dt><dd>{% if e.user %}{{ e.user.username }}{% if not e.user.is_active %} (inactive){% endif %}{% else %}None{% endif %}</dd>
+    </dl>
+  </div>
+  {% if e.notes %}<p class="muted" style="white-space:pre-line;">{{ e.notes }}</p>{% endif %}
+</div>
+
+<div class="two-col" style="margin-top:20px;">
+  <div class="card">
+    <h3 style="margin-top:0;">Attendance &middot; {{ month_label }}</h3>
+    <p>
+      <span class="chip present">Present {{ summary.present|default:0 }}</span>
+      <span class="chip late">Late {{ summary.late|default:0 }}</span>
+      <span class="chip half_day">Half day {{ summary.half_day|default:0 }}</span>
+      <span class="chip absent">Absent {{ summary.absent|default:0 }}</span>
+      <span class="chip leave">Leave {{ summary.leave|default:0 }}</span>
+    </p>
+    <table class="t">
+      <tbody>
+      {% for a in recent %}<tr><td>{{ a.date|date:"D d M" }}</td><td><span class="chip {{ a.status }}">{{ a.get_status_display }}</span></td><td class="muted">{{ a.note }}</td></tr>
+      {% empty %}<tr><td class="muted">No attendance recorded yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0;">Leave balance &middot; {{ year }}</h3>
+    <table class="t">
+      <thead><tr><th>Kind</th><th class="num">Allowed</th><th class="num">Used</th><th class="num">Left</th></tr></thead>
+      <tbody>
+      {% for b in balances %}
+        <tr><td>{{ b.label }}</td><td class="num">{% if b.allowance is None %}No limit{% else %}{{ b.allowance }}{% endif %}</td>
+            <td class="num">{{ b.used }}</td><td class="num">{% if b.remaining is None %}-{% else %}{{ b.remaining }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>Recent leave</h3>
+    <table class="t">
+      <tbody>
+      {% for l in leaves %}<tr><td>{{ l.reference }}</td><td>{{ l.get_kind_display }}</td><td>{{ l.start_date|date:"d M" }} - {{ l.end_date|date:"d M Y" }}</td><td><span class="chip {{ l.status }}">{{ l.get_status_display }}</span></td></tr>
+      {% empty %}<tr><td class="muted">No leave requests.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_manage and e.status == 'active' %}
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin-top:0;">Employee has left</h3>
+  <form method="post" action="{% url 'staff:employee_left' e.pk %}" onsubmit="return confirm('Mark this employee as left? Their login (if any) will be deactivated.');" style="display:flex;gap:10px;flex-wrap:wrap;">
+    {% csrf_token %}
+    <input class="input" type="date" name="leave_date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" style="width:auto;">
+    <input class="input" type="text" name="reason" placeholder="Reason (optional)" style="max-width:340px;">
+    <button class="btn red" type="submit">Mark as left</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

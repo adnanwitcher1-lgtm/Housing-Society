@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Integrations - Azan Villas ERP{% endblock %}
+{% block extra_head %}
+<style>
+  .chip.ok { background: var(--ok-soft); color: var(--ok-dark); }
+  .chip.fail { background: var(--red-soft); color: var(--red); }
+  .chip.warn { background: var(--orange-soft); color: var(--orange); }
+  .chip.missing { background: var(--slate-soft); color: #475569; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Integrations</h2>
+      <span class="muted">Gemini AI, WhatsApp, Facebook / Instagram lead ads, SMS and email. Secrets are never shown here.</span></div>
+    <div style="display:flex;gap:8px;">
+      <form method="post">{% csrf_token %}<button class="btn" type="submit">Run live check</button></form>
+      <a class="btn ghost" href="{% url 'backup:status' %}">&larr; System</a>
+    </div>
+  </div>
+  {% if results %}
+  <h3 class="section-title" style="margin-top:0;">Live check</h3>
+  <table class="t" style="margin-bottom:20px;">
+    <tbody>{% for r in results %}<tr><td><b>{{ r.name }}</b></td><td><span class="chip {{ r.status }}">{{ r.status|title }}</span></td><td>{{ r.message }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  <h3 class="section-title" style="margin-top:0;">Addresses to register with Meta</h3>
+  <table class="t" style="margin-bottom:20px;"><tbody>{% for name, url in urls.items %}<tr><td>{{ name }}</td><td><code>{{ url }}</code></td></tr>{% endfor %}</tbody></table>
+  <h3 class="section-title">Settings in .env</h3>
+  <table class="t">
+    <thead><tr><th>Setting</th><th>Status</th><th>Used for</th></tr></thead>
+    <tbody>{% for c in config %}<tr><td><code>{{ c.name }}</code><br><small class="muted">{{ c.group }}</small></td>
+      <td><span class="chip {{ c.status }}">{% if c.status == 'ok' %}Set{% elif c.required %}Missing{% else %}Not set{% endif %}</span></td>
+      <td>{{ c.purpose }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <h3 class="section-title">Last activity</h3>
+  <p class="muted">WhatsApp message received: <b>{{ activity.whatsapp_in|date:"d M Y, H:i"|default:"never" }}</b> &bull;
+     Facebook / Instagram lead: <b>{{ activity.meta_lead|date:"d M Y, H:i"|default:"never" }}</b></p>
+  <p class="muted">Messages sent: {% for channel, when in activity.sent.items %}{{ channel }}: <b>{{ when|date:"d M Y, H:i"|default:"never" }}</b>{% if not forloop.last %} &bull; {% endif %}{% endfor %}</p>
+</div>
+{% endblock %}

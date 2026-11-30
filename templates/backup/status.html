@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}System & backups - Azan Villas ERP{% endblock %}
+{% block extra_head %}
+<style>
+  .btn.sm { padding: 6px 12px; font-size: 13px; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok-dark); }
+  .chip.failed { background: var(--red-soft); color: var(--red); }
+  .chip.skipped, .chip.running { background: var(--orange-soft); color: var(--orange); }
+  .chip.never { background: var(--slate-soft); color: #475569; }
+  .out { white-space: pre-wrap; max-width: 460px; word-break: break-word; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Scheduled jobs</h2>
+      <span class="muted">Run by the server's scheduler with <code>python manage.py run_scheduled frequent | daily | nightly</code>.</span></div>
+    <a class="btn ghost" href="{% url 'backup:integrations' %}">Integrations check</a>
+  </div>
+  <table class="t">
+    <thead><tr><th>Job</th><th>Runs</th><th>Last run</th><th>Result</th><th>Output</th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr>
+        <td><b>{{ j.label }}</b><br><small class="muted">{{ j.name }}</small></td>
+        <td>{{ j.when }}</td>
+        <td>{% if j.last %}{{ j.last.started_at|date:"d M Y, H:i" }}{% else %}<span class="muted">Never</span>{% endif %}</td>
+        <td>{% if j.last %}<span class="chip {{ j.last.status }}">{{ j.last.get_status_display }}</span>{% else %}<span class="chip never">Not run yet</span>{% endif %}</td>
+        <td class="out"><small class="muted">{% if j.last %}{{ j.last.message|default:"-" }}{% endif %}</small></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Backups</h2>
+      <span class="muted">Folder: <code>{{ backup_dir }}</code> &bull; the newest {{ keep }} are kept. Copy them to another drive or computer: a backup on the same machine does not protect against losing the machine.</span></div>
+    <form method="post" action="{% url 'backup:backup_now' %}">{% csrf_token %}<button class="btn" type="submit">Back up now</button></form>
+  </div>
+  <p class="muted" style="margin-top:0;">Backups contain the whole database including CNIC scans, so keep them private. They cannot be downloaded from this page; take them from the folder above.</p>
+  <table class="t">
+    <thead><tr><th>File</th><th>Created</th><th class="num">Size</th></tr></thead>
+    <tbody>
+    {% for b in backups %}<tr><td>{{ b.name }}</td><td>{{ b.when|date:"d M Y, H:i" }}</td><td class="num">{{ b.size|filesizeformat }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="muted">No backups yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if safety %}
+  <h3 class="section-title">Safety copies made before a restore</h3>
+  <table class="t"><tbody>{% for b in safety %}<tr><td>{{ b.name }}</td><td>{{ b.when|date:"d M Y, H:i" }}</td><td class="num">{{ b.size|filesizeformat }}</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+  <h3 class="section-title">Restoring</h3>
+  <p class="muted">Restoring is done from the command line, with the web server stopped:<br>
+    <code>python manage.py verify_backup backups\&lt;file&gt;.zip</code><br>
+    <code>python manage.py restore_system backups\&lt;file&gt;.zip --yes</code></p>
+</div>
+{% endblock %}

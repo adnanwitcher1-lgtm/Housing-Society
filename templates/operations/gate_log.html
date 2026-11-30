@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Security &amp; Visitors - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><small>Inside now</small><b style="color:var(--blue);">{{ inside_count }}</b></div>
+  <div class="stat"><small>Expected today (passes)</small><b>{{ expected_today }}</b></div>
+  <div class="stat"><small>Visits today</small><b>{{ visitors_today }}</b></div>
+  <div class="stat"><small>Today</small><b style="font-size:18px;">{{ today|date:"d M Y" }}</b></div>
+</div>
+
+<div class="split">
+  <div>
+    <div class="card">
+      <h3 style="margin-top:0;">Resident gate passes <small class="muted" style="font-weight:400;">(sent from the portal)</small></h3>
+      <table class="t">
+        <thead><tr><th>Guest</th><th>Visiting</th><th>Visit date</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for p in inside_passes %}
+          <tr>
+            <td><b>{{ p.guest_name }}</b>{% if p.vehicle_no %}<br><small class="muted">{{ p.vehicle_no }}</small>{% endif %}</td>
+            <td>{{ p.customer.full_name }}</td><td>{{ p.visit_date|date:"d M" }}</td>
+            <td><span class="chip inside">Inside</span><br><small class="muted">since {{ p.entered_at|date:"H:i" }}</small></td>
+            <td class="num">{% if can_manage %}<form class="inline-form" method="post" action="{% url 'operations:pass_action' p.pk 'exit' %}">{% csrf_token %}<button class="btn sm dark" type="submit">Mark exit</button></form>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        {% for p in expected %}
+          <tr>
+            <td><b>{{ p.guest_name }}</b>{% if p.vehicle_no %}<br><small class="muted">{{ p.vehicle_no }}</small>{% endif %}</td>
+            <td>{{ p.customer.full_name }}</td><td>{{ p.visit_date|date:"d M" }}</td>
+            <td><span class="chip expected">Expected</span></td>
+            <td class="num">{% if can_manage %}<div class="actions-cell">
+              <form class="inline-form" method="post" action="{% url 'operations:pass_action' p.pk 'enter' %}">{% csrf_token %}<button class="btn sm" type="submit">Mark entry</button></form>
+              <form class="inline-form" method="post" action="{% url 'operations:pass_action' p.pk 'cancel' %}">{% csrf_token %}<button class="btn sm ghost" type="submit">Cancel</button></form>
+            </div>{% endif %}</td>
+          </tr>
+        {% empty %}
+          {% if not inside_passes %}<tr><td colspan="5" class="muted">No expected gate passes.</td></tr>{% endif %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h3 style="margin-top:0;">Walk-in visitors</h3>
+      <table class="t">
+        <thead><tr><th>Visitor</th><th>Visiting</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for v in inside_visitors %}
+          <tr>
+            <td><b>{{ v.visitor_name }}</b>{% if v.vehicle_no %}<br><small class="muted">{{ v.vehicle_no }}</small>{% endif %}</td>
+            <td>{{ v.host.full_name|default:"Office" }}</td><td>{{ v.purpose }}</td>
+            <td><span class="chip inside">Inside</span><br><small class="muted">since {{ v.entered_at|date:"H:i" }}</small></td>
+            <td class="num">{% if can_manage %}<form class="inline-form" method="post" action="{% url 'operations:visitor_action' v.pk 'exit' %}">{% csrf_token %}<button class="btn sm dark" type="submit">Mark exit</button></form>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        {% for v in waiting %}
+          <tr>
+            <td><b>{{ v.visitor_name }}</b>{% if v.vehicle_no %}<br><small class="muted">{{ v.vehicle_no }}</small>{% endif %}</td>
+            <td>{{ v.host.full_name|default:"Office" }}</td><td>{{ v.purpose }}</td>
+            <td><span class="chip {{ v.status }}">{{ v.get_status_display }}</span></td>
+            <td class="num">{% if can_manage %}<div class="actions-cell">
+              {% if v.status == 'waiting' %}
+              <form class="inline-form" method="post" action="{% url 'operations:visitor_action' v.pk 'approve' %}">{% csrf_token %}<button class="btn sm" type="submit" title="Resident approved by phone / intercom">Resident approved</button></form>
+              <form class="inline-form" method="post" action="{% url 'operations:visitor_action' v.pk 'deny' %}">{% csrf_token %}<button class="btn sm red" type="submit">Denied</button></form>
+              {% else %}
+              <form class="inline-form" method="post" action="{% url 'operations:visitor_action' v.pk 'enter' %}">{% csrf_token %}<button class="btn sm" type="submit">Mark entry</button></form>
+              {% endif %}
+            </div>{% endif %}</td>
+          </tr>
+        {% empty %}
+          {% if not inside_visitors %}<tr><td colspan="5" class="muted">No walk-in visitors.</td></tr>{% endif %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if can_manage %}
+  <div class="card">
+    <h3 style="margin-top:0;">Register a visitor</h3>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="form-row"><label for="{{ form.visitor_name.id_for_label }}">Visitor name</label>{{ form.visitor_name }}{{ form.visitor_name.errors }}</div>
+      <div class="form-row"><label for="{{ form.cnic.id_for_label }}">CNIC</label>{{ form.cnic }}{{ form.cnic.errors }}</div>
+      <div class="form-row"><label for="{{ form.phone.id_for_label }}">Contact</label>{{ form.phone }}{{ form.phone.errors }}</div>
+      <div class="form-row"><label for="{{ form.vehicle_no.id_for_label }}">Vehicle number</label>{{ form.vehicle_no }}{{ form.vehicle_no.errors }}</div>
+      <div class="form-row"><label for="{{ form.purpose.id_for_label }}">Purpose of visit</label>{{ form.purpose }}{{ form.purpose.errors }}</div>
+      <div class="form-row"><label for="{{ form.host.id_for_label }}">Visiting resident</label>{{ form.host }}{{ form.host.errors }}</div>
+      <button class="btn" type="submit">Register visitor</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <div class="toolbar" style="margin-bottom:8px;">
+    <h3 style="margin:0;">Visitor history</h3>
+    <form method="get"><input class="input" type="search" name="q" value="{{ q }}" placeholder="Name, CNIC or vehicle"><button class="btn ghost" type="submit">Search</button></form>
+  </div>
+  <table class="t">
+    <thead><tr><th>Visitor</th><th>Type</th><th>Visited</th><th>In</th><th>Out</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td><b>{{ h.name }}</b>{% if h.vehicle %}<br><small class="muted">{{ h.vehicle }}</small>{% endif %}</td>
+        <td>{{ h.kind }}<br><small class="muted">{{ h.purpose }}</small></td>
+        <td>{{ h.host }}</td>
+        <td>{{ h.in|date:"d M, H:i"|default:"-" }}</td>
+        <td>{{ h.out|date:"d M, H:i"|default:"-" }}</td>
+        <td><span class="chip {{ h.status }}">{{ h.label }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No earlier entries yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

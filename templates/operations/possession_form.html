@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New possession request - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;">
+  <h2 style="margin-top:0;">New possession request</h2>
+  <p class="muted" style="margin-top:0;">Stage 1 of 6. The plot must be fully paid before the dues can be cleared. The possession charges are calculated automatically.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-row"><label for="{{ form.booking.id_for_label }}">{{ form.booking.label }}</label>{{ form.booking }}{{ form.booking.errors }}</div>
+    <button class="btn" type="submit">Create request</button>
+    <a class="btn ghost" href="{% url 'operations:possession_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

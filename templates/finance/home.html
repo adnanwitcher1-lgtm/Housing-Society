@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Accounts & Finance - Azan Villas ERP{% endblock %}
+{% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
+{% block content %}
+{% if unposted and can_post %}
+<div class="card" style="margin-bottom:18px;border-color:var(--orange);">
+  <b>{{ unposted }} record{{ unposted|pluralize }}</b> (payments, bookings, fees or expenses) {{ unposted|pluralize:"is,are" }} not in the ledger yet.
+  <form method="post" action="{% url 'finance:post_missing' %}" style="display:inline;margin-left:10px;">{% csrf_token %}<button class="btn sm" type="submit">Post them now</button></form>
+</div>
+{% endif %}
+<div class="stat-row">
+  {% for account, balance in money_accounts %}
+  <div class="stat"><small>{{ account.name }}</small><b class="{% if balance < 0 %}neg{% endif %}">{{ balance|money }}</b></div>
+  {% endfor %}
+  <div class="stat"><small>Total cash & bank</small><b>{{ total_money|money }}</b></div>
+  <div class="stat"><small>Income · {{ month_label }}</small><b style="color:var(--green);">{{ pl.total_income|money }}</b></div>
+  <div class="stat"><small>Expenses · {{ month_label }}</small><b style="color:var(--orange);">{{ pl.total_expense|money }}</b></div>
+  <div class="stat"><small>Net · {{ month_label }}</small><b class="{% if pl.net < 0 %}neg{% endif %}">{{ pl.net|money }}</b></div>
+</div>
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Accounts & Finance (Module 13)</h2>
+      <span class="muted">Vouchers, general ledger, cash and bank, profit & loss and balance sheet.</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% if can_post %}<a class="btn" href="{% url 'finance:voucher_new' %}">+ New voucher</a>{% endif %}
+      <a class="btn ghost" href="{% url 'finance:entries' %}">Journal entries</a>
+      <a class="btn ghost" href="{% url 'finance:ledger' %}">General ledger</a>
+      <a class="btn ghost" href="{% url 'finance:accounts' %}">Chart of accounts</a>
+      <a class="btn ghost" href="{% url 'reports:index' %}">Reports</a>
+    </div>
+  </div>
+  <h3 class="section-title" style="margin-top:0;">Recent entries</h3>
+  <table class="t">
+    <thead><tr><th>Entry</th><th>Date</th><th>Type</th><th>Description</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+    {% for e in recent %}
+      <tr>
+        <td><a href="{% url 'finance:entry' e.pk %}"><b>{{ e.number }}</b></a></td>
+        <td>{{ e.date|date:"d M Y" }}</td>
+        <td>{{ e.get_voucher_display }}</td>
+        <td>{{ e.memo }}{% if e.party %}<br><small class="muted">{{ e.party }}</small>{% endif %}</td>
+        <td class="num">{{ e.total|money }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="muted">No entries yet. Start by recording the opening balance: a receipt into Cash or Bank, credited to Society Fund.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

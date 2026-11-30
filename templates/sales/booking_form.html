@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}New booking - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card" style="max-width:900px;">
+  <h2 style="margin-top:0;">New plot booking</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <h3 class="section-title">Customer &amp; plot</h3>
+    <div class="two-col">
+      <div class="form-row">
+        <label for="{{ form.customer.id_for_label }}">{{ form.customer.label }}</label>
+        {{ form.customer }}{{ form.customer.errors }}
+        <small class="muted">New customer? <a style="color:var(--green);font-weight:600;" href="{% url 'sales:customer_create' %}?next=booking{% if plot_id %}&plot={{ plot_id }}{% endif %}">Register first</a></small>
+      </div>
+      <div class="form-row"><label for="{{ form.plot.id_for_label }}">{{ form.plot.label }} (available only)</label>{{ form.plot }}{{ form.plot.errors }}</div>
+      <div class="form-row"><label for="{{ form.booking_date.id_for_label }}">{{ form.booking_date.label }}</label>{{ form.booking_date }}{{ form.booking_date.errors }}</div>
+    </div>
+
+    <h3 class="section-title">Price &amp; initial payment (PKR)</h3>
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.total_price.id_for_label }}">{{ form.total_price.label }}</label>{{ form.total_price }}{{ form.total_price.errors }}</div>
+      <div class="form-row"><label for="{{ form.discount.id_for_label }}">{{ form.discount.label }}</label>{{ form.discount }}{{ form.discount.errors }}</div>
+      <div class="form-row"><label for="{{ form.booking_amount.id_for_label }}">{{ form.booking_amount.label }}</label>{{ form.booking_amount }}{{ form.booking_amount.errors }}</div>
+      <div class="form-row"><label for="{{ form.down_payment.id_for_label }}">{{ form.down_payment.label }}</label>{{ form.down_payment }}<small class="muted">{{ form.down_payment.help_text }}</small>{{ form.down_payment.errors }}</div>
+    </div>
+    <div class="msg" id="summary" style="background:#f1f5f9;color:var(--ink);">Net price and installment amount will be calculated below.</div>
+
+    <h3 class="section-title">Installment plan</h3>
+    <div class="two-col">
+      <div class="form-row"><label for="{{ form.plan_type.id_for_label }}">{{ form.plan_type.label }}</label>{{ form.plan_type }}{{ form.plan_type.errors }}</div>
+      <div class="form-row" id="interval-row"><label for="{{ form.interval_months.id_for_label }}">{{ form.interval_months.label }}</label>{{ form.interval_months }}{{ form.interval_months.errors }}</div>
+      <div class="form-row"><label for="{{ form.num_installments.id_for_label }}">{{ form.num_installments.label }}</label>{{ form.num_installments }}{{ form.num_installments.errors }}</div>
+      <div class="form-row"><label for="{{ form.first_due_date.id_for_label }}">{{ form.first_due_date.label }}</label>{{ form.first_due_date }}{{ form.first_due_date.errors }}</div>
+    </div>
+    <div class="form-row"><label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>{{ form.notes }}</div>
+
+    <button class="btn" type="submit">Confirm booking</button>
+    <a class="btn ghost" href="{% url 'society:plot_map' %}">Cancel</a>
+  </form>
+</div>
+
+{{ plot_prices|json_script:"plot-prices" }}
+<script>
+(function () {
+  var prices = JSON.parse(document.getElementById('plot-prices').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var plot = $('id_plot'), total = $('id_total_price'), discount = $('id_discount'),
+      booking = $('id_booking_amount'), down = $('id_down_payment'),
+      plan = $('id_plan_type'), count = $('id_num_installments'), summary = $('summary'),
+      intervalRow = $('interval-row');
+
+  function n(el) { return parseInt(el.value, 10) || 0; }
+  function fmt(x) { return 'PKR ' + x.toLocaleString('en-US'); }
+
+  function refresh() {
+    intervalRow.style.display = plan.value === 'custom' ? '' : 'none';
+    var net = n(total) - n(discount);
+    var financed = net - n(booking) - n(down);
+    var parts = Math.max(n(count), 1);
+    var text = 'Net price: ' + fmt(net) + '  |  Financed through installments: ' + fmt(financed);
+    if (financed > 0) { text += '  |  About ' + fmt(Math.floor(financed / parts)) + ' x ' + parts; }
+    summary.textContent = text;
+  }
+
+  plot.addEventListener('change', function () {
+    if (prices[plot.value]) { total.value = prices[plot.value]; }
+    refresh();
+  });
+  [total, discount, booking, down, plan, count].forEach(function (el) {
+    el.addEventListener('input', refresh);
+    el.addEventListener('change', refresh);
+  });
+  refresh();
+})();
+</script>
+{% endblock %}

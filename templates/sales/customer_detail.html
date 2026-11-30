@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}{{ customer.full_name }} - Azan Villas ERP{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div style="display:flex;align-items:center;gap:16px;">
+      {% if customer.photo %}<img src="{% url 'documents:customer_file' customer.pk 'photo' %}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;">{% endif %}
+      <div>
+        <h2 style="margin:0;">{{ customer.full_name }}</h2>
+        <span class="muted">CNIC {{ customer.cnic }} &bull; {{ customer.phone }}</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a class="btn ghost" href="{% url 'sales:customer_list' %}">&larr; Customers</a>
+      {% if user|can:"customers_manage" %}<a class="btn ghost" href="{% url 'sales:customer_update' customer.pk %}">Edit</a>{% endif %}
+      {% if user|can:"bookings_manage" %}<a class="btn" href="{% url 'sales:booking_create' %}?customer={{ customer.pk }}">New booking</a>{% endif %}
+    </div>
+  </div>
+  <div class="two-col">
+    <dl class="details" style="grid-template-columns:150px 1fr;">
+      <dt>Email</dt><dd>{{ customer.email|default:"-" }}</dd>
+      <dt>Address</dt><dd>{{ customer.address|default:"-" }}</dd>
+      <dt>CNIC document</dt><dd>{% if customer.cnic_document %}<a href="{% url 'documents:customer_file' customer.pk 'cnic' %}" target="_blank" style="color:var(--green);">View file</a>{% else %}-{% endif %}</dd>
+    </dl>
+    <dl class="details" style="grid-template-columns:150px 1fr;">
+      <dt>Nominee</dt><dd>{{ customer.nominee_name|default:"-" }}{% if customer.nominee_relation %} ({{ customer.nominee_relation }}){% endif %}</dd>
+      <dt>Nominee CNIC / phone</dt><dd>{{ customer.nominee_cnic|default:"-" }} / {{ customer.nominee_phone|default:"-" }}</dd>
+      <dt>Emergency contact</dt><dd>{{ customer.emergency_name|default:"-" }} {{ customer.emergency_phone }}</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin-top:0;">Booking history</h3>
+  <table class="t">
+    <thead><tr><th>Booking</th><th>Plot</th><th class="num">Net price</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for b in bookings %}
+      <tr>
+        <td>{{ b.reference }}</td>
+        <td>{{ b.plot.plot_number }} ({{ b.plot.size_label }})</td>
+        <td class="num">{{ b.net_price|money }}</td>
+        <td class="num">{{ b.total_paid|money }} ({{ b.paid_percent }}%)</td>
+        <td><span class="chip {{ b.status }}">{{ b.get_status_display }}</span></td>
+        <td class="num"><a class="btn ghost" href="{% url 'sales:booking_detail' b.pk %}">Open</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">This customer has no bookings yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
