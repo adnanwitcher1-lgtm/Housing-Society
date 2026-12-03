@@ -3,11 +3,16 @@ from datetime import timedelta
 from django.contrib import messages
 from django.db.models import Count, F, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from accounts.permissions import module_required
 
+from django.http import HttpResponseRedirect
+from django.utils.http import url_has_allowed_host_and_scheme
+
 from .forms import PlotForm
+from .middleware import SESSION_KEY
 from .models import Block, Plot
 
 
@@ -24,7 +29,24 @@ def _dashboard(request):
     from sales.services import add_months
 
     by_status = {row["status"]: row["n"] for row in Plot.objects.values("status").annotate(n=Count("id"))}
+    from sales.models import Customer
+    from operations.models import PossessionRequest
+
+    today_ = timezone.localdate()
+    try:
+        year, month = (int(x) for x in request.GET.get("month", f"{today_:%Y-%m}").split("-"))
+        period_start = today_.replace(year=year, month=month, day=1)
+    except (ValueError, TypeError):
+        period_start = today_.replace(day=1)
+    period_end = add_months(period_start, 1)
+    possessed_plots = Plot.objects.filter(possession_status=Plot.Possession.POSSESSED).count()
     context = {
+        "period": period_start,
+        "period_choices": [add_months(today_.replace(day=1), -n) for n in range(0, 24)],
+        "total_possessions": possessed_plots,
+        "possessions_in_progress": PossessionRequest.objects.exclude(
+            status__in=("handed_over", "rejected")).count(),
+        "total_members": Customer.objects.count(),
         "total_plots": sum(by_status.values()),
         "available": by_status.get(Plot.Status.AVAILABLE, 0),
         "booked": by_status.get(Plot.Status.BOOKED, 0),
@@ -85,7 +107,20 @@ def _dashboard(request):
     for row in leaderboard:
         row["name"] = f"{row['booked_by__first_name']} {row['booked_by__last_name']}".strip() or row["booked_by__username"]
 
+    month_bookings_all = confirmed.filter(booking_date__gte=period_start, booking_date__lt=period_end)
+    month_collection = (
+        (month_bookings_all.aggregate(t=Sum(F("booking_amount") + F("down_payment")))["t"] or 0)
+        + (Payment.objects.filter(status=Payment.Status.VERIFIED, paid_on__gte=period_start, paid_on__lt=period_end)
+           .aggregate(t=Sum("amount"))["t"] or 0))
+    verified_all = Payment.objects.filter(status=Payment.Status.VERIFIED)
+    pending_dues_total = sum(i.amount_due for i in pending)
     context.update({
+        "month_collection": month_collection,
+        "pending_dues_total": pending_dues_total,
+        "total_payments_count": verified_all.count(),
+        "total_payments_sum": verified_all.aggregate(t=Sum("amount"))["t"] or 0,
+        "month_payments_count": Payment.objects.filter(status=Payment.Status.VERIFIED, paid_on__gte=period_start,
+                                                       paid_on__lt=period_end).count(),
         "collected": initial + from_installments,
         "overdue_count": len(overdue_items),
         "overdue_total": overdue_total,
@@ -147,3 +182,34 @@ def plot_update(request, pk):
         messages.success(request, f"Plot {plot.plot_number} updated.")
         return redirect("society:plot_detail", pk=plot.pk)
     return render(request, "society/plot_form.html", {"form": form, "title": f"Edit plot {plot.plot_number}"})
+
+@module_required("plots_manage")
+@require_POST
+def plot_delete(request, pk):
+    plot = get_object_or_404(Plot, pk=pk)
+    if plot.bookings.exists() or plot.maintenance_bills.exists():
+        messages.error(request, f"Plot {plot.plot_number} has bookings or bills, so it cannot be deleted. "
+                                "Its history is kept; change its status instead.")
+        return redirect("society:plot_detail", pk=pk)
+    number = plot.plot_number
+    plot.delete()
+    messages.success(request, f"Plot {number} deleted.")
+    return redirect("society:plot_map")
+
+
+@require_POST
+def switch_society(request):
+    """Change the society the user is working in. Only societies the user may access are accepted."""
+    if not request.user.is_authenticated:
+        return redirect("accounts:login")
+    wanted = request.POST.get("society", "")
+    chosen = next((x for x in request.societies if str(x.pk) == wanted), None)
+    if chosen is None:
+        messages.error(request, "You do not have access to that society.")
+    else:
+        request.session[SESSION_KEY] = chosen.pk
+        messages.success(request, f"Now working in {chosen.name}.")
+    target = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        target = "/"
+    return HttpResponseRedirect(target)

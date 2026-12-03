@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load pkr %}
-{% block title %}Record payment - Azan Villas ERP{% endblock %}
+{% block title %}Record payment - {{ society.name|default:'ERP' }}{% endblock %}
 {% block content %}
 <div class="card" style="max-width:640px;">
   <h2 style="margin-top:0;">Record payment</h2>

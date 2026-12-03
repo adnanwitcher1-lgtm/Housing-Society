@@ -284,3 +284,17 @@ def receipt_verify(request, token):
     """Public page the receipt's QR code opens. Shows only non-sensitive facts."""
     payment = get_object_or_404(Payment.objects.select_related("booking__plot__block__phase__society"), token=token)
     return render(request, "sales/receipt_verify.html", {"payment": payment, "society": payment.booking.plot.block.phase.society})
+
+@module_required("customers_manage")
+@require_POST
+def customer_delete(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    if customer.bookings.exists() or customer.maintenance_bills.exists() or customer.transfers_out.exists() \
+            or customer.transfers_in.exists():
+        messages.error(request, f"{customer.full_name} has bookings, bills or transfers, so the record cannot be "
+                                "deleted. Financial history is always kept.")
+        return redirect("sales:customer_detail", pk=pk)
+    name = customer.full_name
+    customer.delete()
+    messages.success(request, f"Customer {name} deleted.")
+    return redirect("sales:customer_list")

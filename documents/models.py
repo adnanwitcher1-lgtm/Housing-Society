@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from society.models import SocietyOwned, ScopedManager
 
 
 class IssuedDocument(models.Model):
@@ -37,6 +38,8 @@ class IssuedDocument(models.Model):
     revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     revoke_reason = models.CharField(max_length=255, blank=True)
 
+    objects = ScopedManager("booking__plot__block__phase__society")
+
     class Meta:
         ordering = ["-issued_at", "-id"]
         constraints = [
@@ -68,7 +71,7 @@ class IssuedDocument(models.Model):
         return "valid"
 
 
-class SocietyDocument(models.Model):
+class SocietyDocument(SocietyOwned):
     """Module 15: the society's own legal paperwork (registration, approvals, layout plan, ...)."""
 
     class Category(models.TextChoices):

@@ -16,7 +16,7 @@ def _show(value):
 
 
 def _changes(instance, old):
-    lines = []
+    lines, structured = [], []
     for field in instance._meta.concrete_fields:
         if field.primary_key or field.name in EXCLUDED:
             continue
@@ -25,11 +25,14 @@ def _changes(instance, old):
             continue
         if field.name == "password":
             lines.append("password changed")
+            structured.append({"field": "password", "old": "", "new": "changed"})
         elif field.name in SENSITIVE:
             lines.append(f"{field.name} changed")
+            structured.append({"field": field.name, "old": "", "new": "changed"})
         else:
             lines.append(f"{field.name}: {_show(before)} -> {_show(after)}")
-    return lines
+            structured.append({"field": field.name, "old": _show(before), "new": _show(after)})
+    return lines, structured
 
 
 def _pre_save(sender, instance, raw=False, **kwargs):
@@ -48,9 +51,9 @@ def _post_save(sender, instance, created, raw=False, **kwargs):
     old = getattr(instance, "_audit_old", None)
     if not old:
         return
-    lines = _changes(instance, old)
+    lines, structured = _changes(instance, old)
     if lines:                                      # a save that changed nothing (or only last_login) is not an event
-        record("update", obj=instance, details="; ".join(lines))
+        record("update", obj=instance, details="; ".join(lines), changes=structured)
 
 
 def _post_delete(sender, instance, **kwargs):

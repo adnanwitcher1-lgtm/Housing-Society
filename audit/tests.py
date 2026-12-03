@@ -104,7 +104,8 @@ class ModelChangeTests(Base):
 
     def test_untracked_models_are_not_logged(self):
         before = AuditEvent.objects.count()
-        Department.objects.create(name="Operations")
+        from django.contrib.auth.models import Group
+        Group.objects.create(name="Operations")
         self.assertEqual(AuditEvent.objects.count(), before)
 
     def test_a_salary_change_shows_old_and_new_values(self):

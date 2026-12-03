@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms %}
-{% block title %}{{ c.ticket_no }} - Azan Villas ERP{% endblock %}
+{% block title %}{{ c.ticket_no }} - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
 {% block content %}
 <div class="split">
@@ -17,6 +17,7 @@
         </span>
       </div>
       <a class="btn ghost" href="{% url 'operations:complaint_list' %}">&larr; All tickets</a>
+      {% if user|can:"complaints_manage" %}<form method="post" action="{% url 'operations:complaint_delete' c.pk %}" data-confirm="Delete this complaint ticket and its updates? This cannot be undone." data-confirm-title="Delete?"><input type="hidden" name="_" value="1">{% csrf_token %}<button class="btn ghost danger-text" type="submit">Delete</button></form>{% endif %}
     </div>
 
     <h3 class="section-title">Complaint</h3>

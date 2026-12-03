@@ -251,3 +251,18 @@ def followup_list(request):
         "overdue": qs.filter(due_at__lt=now), "today": qs.filter(due_at__gte=now, due_at__lte=end_today),
         "later": qs.filter(due_at__gt=end_today)[:30], "visits": visits,
     })
+
+@module_required("crm_manage")
+@require_POST
+def lead_delete(request, pk):
+    lead = get_object_or_404(Lead, pk=pk)
+    user = request.user
+    if not (user.has_module("crm_all") or lead.assigned_to_id == user.pk or lead.created_by_id == user.pk):
+        raise PermissionDenied
+    if lead.customer_id:
+        messages.error(request, "This lead was converted into a customer, so it cannot be deleted.")
+        return redirect("crm:lead_detail", pk=pk)
+    name = lead.name
+    lead.delete()
+    messages.success(request, f"Lead {name} deleted.")
+    return redirect("crm:lead_list")

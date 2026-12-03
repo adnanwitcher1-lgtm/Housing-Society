@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load pkr perms %}
-{% block title %}General ledger - Azan Villas ERP{% endblock %}
+{% block title %}General ledger - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
 {% block content %}
 <div class="card">

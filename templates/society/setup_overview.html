@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Society Management - Azan Villas ERP{% endblock %}
+{% block title %}Society Management - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "operations/_style.html" %}
 <style>
   .phase-card { margin-top: 18px; }
@@ -23,7 +23,8 @@
 
 <div class="card">
   <div class="toolbar">
-    <div><h2 style="margin:0 0 4px;">{{ soc.name }}</h2><span class="muted">Society profile (Module 2)</span></div>
+    <div><h2 style="margin:0 0 4px;">{{ soc.name }}</h2><span class="muted">Society profile</span></div>
+    <a class="btn ghost" href="{% url 'setup:societies' %}">All societies</a>
     {% if can_manage %}<a class="btn" href="{% url 'setup:edit_profile' %}">Edit profile</a>{% endif %}
   </div>
   <dl class="details">

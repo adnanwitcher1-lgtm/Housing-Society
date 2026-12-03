@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}New possession request - Azan Villas ERP{% endblock %}
+{% block title %}New possession request - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
 {% block content %}
 <div class="card" style="max-width:640px;">

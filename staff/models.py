@@ -6,6 +6,7 @@ from django.db import models
 from django.utils import timezone
 
 from sales.models import cnic_validator
+from society.models import SocietyOwned, ScopedManager
 
 
 class Department(models.Model):
@@ -32,7 +33,7 @@ class Designation(models.Model):
         return f"{self.name} ({self.department.name})"
 
 
-class Employee(models.Model):
+class Employee(SocietyOwned):
     """Module 14: one member of the society's staff."""
 
     class Status(models.TextChoices):
@@ -100,6 +101,8 @@ class Attendance(models.Model):
     note = models.CharField(max_length=200, blank=True)
     marked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
+    objects = ScopedManager("employee__society")
+
     class Meta:
         ordering = ["-date", "employee__full_name"]
         constraints = [models.UniqueConstraint(fields=["employee", "date"], name="one_attendance_per_employee_per_day")]
@@ -133,6 +136,8 @@ class LeaveRequest(models.Model):
     decided_at = models.DateTimeField(null=True, blank=True)
     decision_note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ScopedManager("employee__society")
 
     class Meta:
         ordering = ["-start_date", "-id"]
@@ -188,6 +193,8 @@ class Payslip(models.Model):
     paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = ScopedManager("employee__society")
+
     class Meta:
         ordering = ["-period", "employee__full_name"]
         constraints = [models.UniqueConstraint(fields=["employee", "period"], name="one_payslip_per_employee_per_month")]
@@ -229,6 +236,8 @@ class EmployeeRecord(models.Model):
     auto = models.BooleanField(default=False, help_text="Created by an action (joining, salary change, ...)")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ScopedManager("employee__society")
 
     class Meta:
         ordering = ["-date", "-id"]

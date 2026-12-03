@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms %}
-{% block title %}Attendance - Azan Villas ERP{% endblock %}
+{% block title %}Attendance - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "staff/_style.html" %}{% endblock %}
 {% block content %}
 <div class="card">

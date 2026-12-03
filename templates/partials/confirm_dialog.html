@@ -1,0 +1,31 @@
+<dialog class="confirm" id="confirmDialog">
+  <h3 id="confirmTitle">Are you sure?</h3>
+  <p id="confirmText"></p>
+  <div class="row">
+    <button type="button" class="btn ghost" id="confirmNo">Cancel</button>
+    <button type="button" class="btn danger" id="confirmYes">Yes, continue</button>
+  </div>
+</dialog>
+<script>
+  (function () {
+    var dlg = document.getElementById("confirmDialog");
+    if (!dlg) return;
+    var pending = null;
+    function ask(el, run) {
+      document.getElementById("confirmTitle").textContent = el.getAttribute("data-confirm-title") || "Are you sure?";
+      document.getElementById("confirmText").textContent = el.getAttribute("data-confirm");
+      document.getElementById("confirmYes").textContent = el.getAttribute("data-confirm-button") || "Yes, delete";
+      pending = run;
+      if (dlg.showModal) { dlg.showModal(); } else if (window.confirm(el.getAttribute("data-confirm"))) { run(); }
+    }
+    document.addEventListener("submit", function (e) {
+      var form = e.target;
+      if (form.hasAttribute && form.hasAttribute("data-confirm") && !form.__ok) {
+        e.preventDefault();
+        ask(form, function () { form.__ok = true; form.submit(); });
+      }
+    });
+    document.getElementById("confirmNo").addEventListener("click", function () { pending = null; dlg.close(); });
+    document.getElementById("confirmYes").addEventListener("click", function () { var run = pending; pending = null; dlg.close(); if (run) run(); });
+  })();
+</script>

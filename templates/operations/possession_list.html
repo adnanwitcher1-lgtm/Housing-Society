@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load pkr perms %}
-{% block title %}Possession - Azan Villas ERP{% endblock %}
+{% block title %}Possession - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
 {% block content %}
 <div class="stat-row">
@@ -12,7 +12,7 @@
 <div class="card">
   <div class="toolbar">
     <div>
-      <h2 style="margin:0 0 4px;">Possession (Module 9)</h2>
+      <h2 style="margin:0 0 4px;">Possession</h2>
       <span class="muted">Dues clearance, site inspection, charges, approval, handover and possession letter.</span>
     </div>
     {% if user|can:"possession_manage" %}<a class="btn" href="{% url 'operations:possession_create' %}">+ New possession request</a>{% endif %}
@@ -24,6 +24,7 @@
       {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
     <button class="btn ghost" type="submit">Search</button>
+    {% include "partials/print_buttons.html" with kind="possession" %}
   </form>
   <table class="t">
     <thead><tr><th>Request</th><th>Plot</th><th>Owner</th><th class="num">Charges</th><th>Stage</th><th></th></tr></thead>
@@ -39,6 +40,26 @@
       </tr>
     {% empty %}
       <tr><td colspan="6" class="muted">No possession requests.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="card" style="margin-top:18px;">
+  <h3 style="margin:0 0 4px;">Plots in possession ({{ possessed_count }})</h3>
+  <span class="muted">Every plot whose possession has been given, whether through a request below or marked directly on the plot.</span>
+  <table class="t" style="margin-top:12px;">
+    <thead><tr><th>Plot</th><th>Phase / block</th><th>Owner</th><th>Possession date</th><th>Record</th></tr></thead>
+    <tbody>
+    {% for row in possessed %}
+      <tr>
+        <td><a href="{% url 'society:plot_detail' row.plot.pk %}"><b>{{ row.plot.plot_number }}</b></a><br><small class="muted">{{ row.plot.size_label }}</small></td>
+        <td>{{ row.plot.block.phase.name }} / {{ row.plot.block.name }}</td>
+        <td>{{ row.owner }}</td>
+        <td>{% if row.req and row.req.possession_date %}{{ row.req.possession_date|date:"d M Y" }}{% else %}<span class="muted">-</span>{% endif %}</td>
+        <td>{% if row.req %}<a class="btn ghost sm" href="{% url 'operations:possession_detail' row.req.pk %}">{{ row.req.reference }}</a>{% else %}<span class="muted">Marked on the plot</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="muted">No plots in possession yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>

@@ -1,7 +1,10 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from society.models import Society, SocietyOwned, ScopedManager
+from society.scope import current_society_id
 
 
 class Account(models.Model):
@@ -46,7 +49,7 @@ class Account(models.Model):
         return "debit" if self.type in (self.Type.ASSET, self.Type.EXPENSE) else "credit"
 
 
-class JournalEntry(models.Model):
+class JournalEntry(SocietyOwned):
     """One balanced transaction. Its lines always have equal debits and credits."""
 
     class Voucher(models.TextChoices):
@@ -75,6 +78,20 @@ class JournalEntry(models.Model):
     def __str__(self):
         return f"{self.number} {self.memo}"
 
+    def _guard_closed_month(self):
+        """Entries inside a closed month can be neither added, changed nor deleted."""
+        society_id = self.society_id or current_society_id() or Society.objects.order_by("pk").values_list("pk", flat=True).first()
+        if MonthClosing._base_manager.filter(society_id=society_id, year=self.date.year, month=self.date.month).exists():
+            raise ValidationError(f"{self.date:%B %Y} is closed. Ask a Super Admin to reopen the month first.")
+
+    def save(self, *args, **kwargs):
+        self._guard_closed_month()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._guard_closed_month()
+        return super().delete(*args, **kwargs)
+
     @property
     def number(self) -> str:
         return f"JV-{self.pk:05d}" if self.pk else "JV-NEW"
@@ -94,6 +111,8 @@ class JournalLine(models.Model):
     debit = models.BigIntegerField(default=0)
     credit = models.BigIntegerField(default=0)
 
+    objects = ScopedManager("entry__society")
+
     class Meta:
         ordering = ["id"]
         constraints = [
@@ -105,3 +124,25 @@ class JournalLine(models.Model):
 
     def __str__(self):
         return f"{self.account.code} Dr {self.debit} Cr {self.credit}"
+
+
+class MonthClosing(SocietyOwned):
+    """A closed month. Its figures are frozen in `snapshot` and no entry can be dated inside it any more."""
+
+    year = models.PositiveSmallIntegerField()
+    month = models.PositiveSmallIntegerField()
+    snapshot = models.JSONField(default=dict)
+    note = models.CharField(max_length=200, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    closed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-year", "-month"]
+        constraints = [models.UniqueConstraint(fields=["society", "year", "month"], name="one_closing_per_month")]
+
+    def __str__(self):
+        return f"{self.label} closed"
+
+    @property
+    def label(self) -> str:
+        return f"{timezone.datetime(self.year, self.month, 1):%B %Y}"

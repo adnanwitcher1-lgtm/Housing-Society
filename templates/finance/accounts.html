@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load pkr perms %}
-{% block title %}Chart of accounts - Azan Villas ERP{% endblock %}
+{% block title %}Chart of accounts - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
 {% block content %}
 <div class="card">

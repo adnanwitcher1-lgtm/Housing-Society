@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms pkr %}
-{% block title %}Leads - Azan Villas CRM{% endblock %}
+{% block title %}Leads - {{ society.name|default:"CRM" }}{% endblock %}
 {% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
 {% block content %}
 <div class="stat-row">
@@ -45,6 +45,7 @@
     </select>
     {% endif %}
     <button class="btn ghost" type="submit">Search</button>
+    {% include "partials/print_buttons.html" with kind="leads" %}
   </form>
   <table class="t">
     <thead><tr><th>Lead</th><th>Phone</th><th>Source</th><th>Interest</th><th>Stage</th><th>Temp</th><th>Owner</th><th></th></tr></thead>

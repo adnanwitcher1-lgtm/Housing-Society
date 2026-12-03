@@ -2,6 +2,8 @@ from decimal import Decimal
 
 from django.db import models
 
+from .scope import ScopedManager, current_society_id
+
 
 class Society(models.Model):
     name = models.CharField(max_length=150)
@@ -18,9 +20,28 @@ class Society(models.Model):
         return self.name
 
 
+class SocietyOwned(models.Model):
+    """Abstract base for records that belong to one society directly (members, leads, staff, vouchers ...)."""
+
+    society = models.ForeignKey("society.Society", null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="+", editable=False)
+
+    objects = ScopedManager("society")
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if self.society_id is None:
+            self.society_id = current_society_id() or Society.objects.order_by("pk").values_list("pk", flat=True).first()
+        super().save(*args, **kwargs)
+
+
 class Phase(models.Model):
     society = models.ForeignKey(Society, on_delete=models.CASCADE, related_name="phases")
     name = models.CharField(max_length=60)
+
+    objects = ScopedManager("society")
 
     class Meta:
         ordering = ["society", "name"]
@@ -34,6 +55,8 @@ class Block(models.Model):
     phase = models.ForeignKey(Phase, on_delete=models.CASCADE, related_name="blocks")
     name = models.CharField(max_length=60)
     sector = models.CharField(max_length=60, blank=True)
+
+    objects = ScopedManager("phase__society")
 
     class Meta:
         ordering = ["phase", "name"]
@@ -76,6 +99,8 @@ class Plot(models.Model):
     # Temporary until the Customer model arrives on Day 2 (becomes a ForeignKey then).
     owner_name = models.CharField(max_length=150, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ScopedManager("block__phase__society")
 
     class Meta:
         ordering = ["block", "plot_number"]

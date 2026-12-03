@@ -1,11 +1,13 @@
 """Module 2: Society management (profile, phases, blocks). Kept separate from society/views.py."""
 from django.contrib import messages
 from django.db.models import Count, Q
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import module_required
 
+from .middleware import SESSION_KEY
 from .models import Block, Phase, Plot, Society
 from .setup_forms import BlockForm, PhaseForm, SocietyForm
 
@@ -13,7 +15,14 @@ HOME = "setup:overview"
 
 
 def _society():
-    return Society.objects.first()
+    from .scope import current_society
+
+    return current_society()
+
+
+def _owner(user):
+    """Only a super admin may create or delete whole societies."""
+    return user.is_superuser or user.role == "super_admin"
 
 
 @module_required("society_view")
@@ -130,3 +139,82 @@ def block_delete(request, pk):
         block.delete()
         messages.success(request, "Block deleted.")
     return redirect(HOME)
+
+
+def _usage(society):
+    """How much data a society holds (counted without the society filter)."""
+    from crm.models import Lead
+    from documents.models import SocietyDocument
+    from finance.models import JournalEntry
+    from operations.models import MaintenanceExpense, Visitor
+    from portal.models import Announcement
+    from sales.models import Customer
+    from staff.models import Employee
+
+    return {
+        "phases": Phase._base_manager.filter(society=society).count(),
+        "plots": Plot._base_manager.filter(block__phase__society=society).count(),
+        "members": Customer._base_manager.filter(society=society).count(),
+        "leads": Lead._base_manager.filter(society=society).count(),
+        "staff": Employee._base_manager.filter(society=society).count(),
+        "vouchers": JournalEntry._base_manager.filter(society=society).count(),
+        "other": (Visitor._base_manager.filter(society=society).count()
+                  + MaintenanceExpense._base_manager.filter(society=society).count()
+                  + SocietyDocument._base_manager.filter(society=society).count()
+                  + Announcement._base_manager.filter(society=society).count()),
+    }
+
+
+@module_required("society_view")
+def society_list(request):
+    rows = []
+    for item in request.societies:
+        usage = _usage(item)
+        rows.append({"obj": item, "usage": usage, "active": request.society and item.pk == request.society.pk,
+                     "empty": not any(usage.values())})
+    return render(request, "society/societies.html", {
+        "rows": rows, "can_manage": request.user.has_module("society_manage"), "owner": _owner(request.user)})
+
+
+@module_required("society_manage")
+def society_create(request):
+    if not _owner(request.user):
+        raise PermissionDenied
+    form = SocietyForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        society = form.save()
+        request.session[SESSION_KEY] = society.pk
+        messages.success(request, f"{society.name} created and selected. Add its phases and blocks next.")
+        return redirect(HOME)
+    return _form_page(request, form, "Add a society", "Each society has its own plots, members, payments, staff and accounts.",
+                      back="setup:societies")
+
+
+@module_required("society_manage")
+def society_edit(request, pk):
+    society = get_object_or_404(Society, pk=pk)
+    if society not in request.societies:
+        raise PermissionDenied
+    form = SocietyForm(request.POST or None, instance=society)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"{society.name} saved.")
+        return redirect("setup:societies")
+    return _form_page(request, form, f"Edit {society.name}", back="setup:societies")
+
+
+@module_required("society_manage")
+@require_POST
+def society_delete(request, pk):
+    if not _owner(request.user):
+        raise PermissionDenied
+    society = get_object_or_404(Society, pk=pk)
+    if request.society and society.pk == request.society.pk:
+        messages.error(request, "Switch to another society first. The active society cannot be deleted.")
+    elif any(_usage(society).values()):
+        messages.error(request, f"{society.name} still holds data (phases, plots, members, staff or records), so it cannot be deleted.")
+    else:
+        name = society.name
+        society.delete()
+        messages.success(request, f"Society {name} deleted.")
+    return redirect("setup:societies")

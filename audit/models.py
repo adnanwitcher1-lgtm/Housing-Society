@@ -26,6 +26,7 @@ class AuditEvent(models.Model):
     object_id = models.CharField(max_length=40, blank=True)
     object_repr = models.CharField(max_length=200, blank=True)
     details = models.TextField(blank=True)
+    changes = models.JSONField(default=list, blank=True, help_text="Structured before/after values of a change")
     ip = models.CharField(max_length=45, blank=True)
     user_agent = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)

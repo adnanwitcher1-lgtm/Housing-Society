@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms pkr %}
-{% block title %}{{ lead.reference }} - Azan Villas CRM{% endblock %}
+{% block title %}{{ lead.reference }} - {{ society.name|default:"CRM" }}{% endblock %}
 {% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
 {% block content %}
 <div class="toolbar" style="margin-bottom:10px;">
@@ -13,6 +13,7 @@
   <div class="quick">
     <a class="btn ghost" href="{% url 'crm:lead_list' %}">&larr; All leads</a>
     {% if can_manage %}<a class="btn ghost" href="{% url 'crm:lead_edit' lead.pk %}">Edit</a>{% endif %}
+      {% if user|can:"crm_manage" %}<form method="post" action="{% url 'crm:lead_delete' lead.pk %}" data-confirm="Delete lead {{ lead.name }} with all its notes and follow-ups? This cannot be undone." data-confirm-title="Delete?"><input type="hidden" name="_" value="1">{% csrf_token %}<button class="btn ghost danger-text" type="submit">Delete</button></form>{% endif %}
   </div>
 </div>
 

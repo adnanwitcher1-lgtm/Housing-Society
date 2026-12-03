@@ -5,19 +5,20 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from .uploads import cnic_path, photo_path, validate_customer_file, validate_photo
+from society.models import SocietyOwned, ScopedManager
 
 cnic_validator = RegexValidator(r"^\d{5}-\d{7}-\d$", "CNIC format: 33100-1234567-1")
 MONEY = [MinValueValidator(0)]
 
 
-class Customer(models.Model):
+class Customer(SocietyOwned):
     """Module 5: full buyer profile."""
 
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=20)
     email = models.EmailField(blank=True)
     address = models.TextField(blank=True)
-    cnic = models.CharField("CNIC", max_length=15, unique=True, validators=[cnic_validator], help_text="e.g. 33100-1234567-1")
+    cnic = models.CharField("CNIC", max_length=15, validators=[cnic_validator], help_text="e.g. 33100-1234567-1")
     cnic_document = models.FileField("CNIC document", upload_to=cnic_path, blank=True, validators=[validate_customer_file])
     photo = models.ImageField("Photograph", upload_to=photo_path, blank=True, validators=[validate_photo])
 
@@ -37,6 +38,7 @@ class Customer(models.Model):
 
     class Meta:
         ordering = ["full_name"]
+        constraints = [models.UniqueConstraint(fields=["society", "cnic"], name="one_customer_cnic_per_society")]
 
     def __str__(self):
         return f"{self.full_name} ({self.cnic})"
@@ -76,6 +78,8 @@ class Booking(models.Model):
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancel_reason = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ScopedManager("plot__block__phase__society")
 
     class Meta:
         ordering = ["-created_at"]
@@ -135,6 +139,8 @@ class Installment(models.Model):
     paid_on = models.DateField(null=True, blank=True)
     late_fee_charged = models.BigIntegerField(default=0, help_text="Late fee actually collected")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+
+    objects = ScopedManager("booking__plot__block__phase__society")
 
     class Meta:
         ordering = ["booking", "number"]
@@ -208,6 +214,8 @@ class Payment(models.Model):
     refunded_at = models.DateTimeField(null=True, blank=True)
     refund_reason = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ScopedManager("booking__plot__block__phase__society")
 
     class Meta:
         ordering = ["-created_at"]

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Financial archive - {{ society.name|default:'ERP' }}{% endblock %}
+{% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Financial archive</h2><span class="muted">Closed months. Their figures are frozen and their entries are locked.</span></div>
+    <a class="btn ghost" href="{% url 'finance:monthly' %}">&larr; Monthly ledger</a>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <select name="year" style="width:auto;">
+      <option value="">All years</option>
+      {% for y in years %}<option value="{{ y }}" {% if selected_year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>{% endfor %}
+    </select>
+    <button class="btn sm" type="submit">Filter</button>
+  </form>
+  <table class="t">
+    <thead><tr><th>Month</th><th class="num">Opening cash &amp; bank</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Net</th><th class="num">Closing cash &amp; bank</th><th>Closed</th><th></th></tr></thead>
+    <tbody>
+    {% for c in closings %}
+      <tr>
+        <td><b>{{ c.label }}</b></td>
+        <td class="num">{{ c.snapshot.opening_cash|money }}</td><td class="num">{{ c.snapshot.income|money }}</td>
+        <td class="num">{{ c.snapshot.expense|money }}</td><td class="num {% if c.snapshot.net < 0 %}neg{% endif %}">{{ c.snapshot.net|money }}</td>
+        <td class="num">{{ c.snapshot.closing_cash|money }}</td>
+        <td>{{ c.closed_at|date:"d M Y" }}{% if c.closed_by %}<br><small class="muted">{{ c.closed_by.get_username }}</small>{% endif %}</td>
+        <td class="num"><a class="btn ghost sm" href="{% url 'finance:monthly' %}?month={{ c.year }}-{{ c.month|stringformat:'02d' }}">Open</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="8" class="muted">No month has been closed yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

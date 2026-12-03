@@ -3,6 +3,7 @@ from django.db import models
 from django.utils import timezone
 
 from sales.models import cnic_validator
+from society.models import SocietyOwned, ScopedManager
 
 
 class Complaint(models.Model):
@@ -38,6 +39,8 @@ class Complaint(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
+    objects = ScopedManager("customer__society")
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -56,6 +59,8 @@ class ComplaintUpdate(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     note = models.CharField(max_length=300)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ScopedManager("complaint__customer__society")
 
     class Meta:
         ordering = ["created_at", "pk"]
@@ -88,6 +93,8 @@ class GatePass(models.Model):
     exited_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = ScopedManager("customer__society")
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -95,7 +102,7 @@ class GatePass(models.Model):
         return f"{self.guest_name} -> {self.customer.full_name}"
 
 
-class Visitor(models.Model):
+class Visitor(SocietyOwned):
     """Module 12: walk-in visitor registered by the security guard."""
 
     class Status(models.TextChoices):
@@ -166,6 +173,8 @@ class PropertyTransfer(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     reject_reason = models.CharField(max_length=255, blank=True)
+
+    objects = ScopedManager("booking__plot__block__phase__society")
 
     class Meta:
         ordering = ["-created_at"]
@@ -239,6 +248,8 @@ class PossessionRequest(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     handed_over_at = models.DateTimeField(null=True, blank=True)
 
+    objects = ScopedManager("booking__plot__block__phase__society")
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -292,6 +303,8 @@ class MaintenanceBill(models.Model):
     waive_reason = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = ScopedManager("plot__block__phase__society")
+
     class Meta:
         ordering = ["-period", "plot__plot_number"]
         constraints = [models.UniqueConstraint(fields=["plot", "period"], name="one_maintenance_bill_per_plot_per_month")]
@@ -316,7 +329,7 @@ class MaintenanceBill(models.Model):
         return (timezone.localdate() - self.due_date).days if self.is_overdue else 0
 
 
-class MaintenanceExpense(models.Model):
+class MaintenanceExpense(SocietyOwned):
     """Module 10: what the society spends on utilities and upkeep."""
 
     class Category(models.TextChoices):

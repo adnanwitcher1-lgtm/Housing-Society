@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Integrations - Azan Villas ERP{% endblock %}
+{% block title %}Integrations - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}
 <style>
   .chip.ok { background: var(--ok-soft); color: var(--ok-dark); }

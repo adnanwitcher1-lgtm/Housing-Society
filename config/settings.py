@@ -57,6 +57,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "society.middleware.CurrentSocietyMiddleware",
     "audit.middleware.AuditMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -106,9 +107,13 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+import sys
+# Hashed file names (long browser caching) only in production; plain storage for dev and for `manage.py test`.
+_hashed_static = not DEBUG and "test" not in sys.argv
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage" if _hashed_static
+                    else "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else []
 MEDIA_URL = "/media/"
@@ -174,9 +179,11 @@ AUDIT_TRUST_PROXY = os.environ.get("AUDIT_TRUST_PROXY", "0") == "1"   # True onl
 AUDIT_MODELS = [
     "accounts.User", "society.Plot", "sales.Customer", "sales.Booking", "sales.Payment",
     "operations.PropertyTransfer", "operations.PossessionRequest", "operations.MaintenanceBill",
-    "finance.Account", "finance.JournalEntry",
+    "finance.Account", "finance.JournalEntry", "finance.MonthClosing", "accounts.RolePermission",
     "staff.Employee", "staff.Payslip", "staff.EmployeeRecord",
     "documents.IssuedDocument", "documents.SocietyDocument",
+    "crm.Lead", "operations.Complaint", "staff.Department", "staff.Designation",
+    "society.Society", "society.Phase", "society.Block",
 ]
 # ---- Backup and scheduled jobs (Phase 8b) ----
 BACKUP_DIR = BASE_DIR / "backups"

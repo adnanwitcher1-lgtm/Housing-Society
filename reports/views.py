@@ -12,7 +12,11 @@ from openpyxl.utils import get_column_letter
 from accounts.permissions import module_required
 from audit import services as audit
 
+from society.models import Society
+
 from .builders import REPORTS
+from .lists import LIST_EXPORTS
+from .pdf import build_table_pdf
 
 
 def _parse(value, default):
@@ -102,3 +106,35 @@ def export(request, key):
     response["Content-Disposition"] = f'attachment; filename="{key}-{timezone.localdate():%Y%m%d}.xlsx"'
     audit.record("export", details=f"{data['title']}: {d_from} to {d_to}, {len(data['rows'])} rows")
     return response
+
+def _pdf_response(request, data, subtitle, filename):
+    summary = data.get("summary")
+    pdf = build_table_pdf(
+        title=data["title"], headers=data["headers"], rows=data["rows"], society=getattr(request, "society", None) or Society.objects.order_by("pk").first(),
+        subtitle=subtitle, footer=data.get("footer"), money_cols=data.get("money", []), summary=summary,
+        printed_by=request.user.get_full_name() or request.user.username)
+    audit.record("export", details=f"PDF: {data['title']}, {len(data['rows'])} rows")
+    response = HttpResponse(pdf, content_type="application/pdf")
+    disposition = "attachment" if request.GET.get("download") else "inline"
+    response["Content-Disposition"] = f'{disposition}; filename="{filename}-{timezone.localdate():%Y%m%d}.pdf"'
+    return response
+
+
+@module_required("dashboard")
+def report_pdf(request, key):
+    cfg, d_from, d_to, data = _load(request, key)
+    return _pdf_response(request, data, _subtitle(cfg, d_from, d_to), key)
+
+
+@module_required("dashboard")
+def list_pdf(request, kind):
+    entry = LIST_EXPORTS.get(kind)
+    if not entry:
+        raise Http404
+    perm, builder = entry
+    if not request.user.has_module(perm):
+        raise PermissionDenied
+    data = builder(request)
+    filters = ", ".join(f"{k}: {v}" for k, v in request.GET.items() if v and k not in ("download", "page"))
+    subtitle = f"As of {timezone.localdate():%d %b %Y}" + (f"  |  Filters - {filters}" if filters else "")
+    return _pdf_response(request, data, subtitle, kind)

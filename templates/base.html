@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Azan Villas ERP{% endblock %}</title>
+<title>{% block title %}{{ society.name|default:'ERP' }}{% endblock %}</title>
 <link rel="icon" type="image/jpeg" href="{% static 'images/logo.jpg' %}"> 
+{% include "partials/ui_extras.html" %}
 
 <style>
   :root {
@@ -206,7 +207,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #f58634; outline-
   <div class="brand"> 
     <img class="logo-img" src="{% static 'images/logo.jpg' %}" alt="Logo">
     <div>
-      <h1>Azan Villas ERP <span class="pill">ERP + AI CRM</span></h1>
+      <h1>{{ society.name|default:"Society" }} <span class="pill">ERP + AI CRM</span></h1>
       <small>Society: <b>{{ society.name|default:"-" }}</b></small>
     </div>
   </div>
@@ -220,6 +221,15 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #f58634; outline-
   {% endif %}
 </nav>
   <div class="who">
+    {% if switchable_societies|length > 1 %}
+    <form method="post" action="{% url 'society:switch' %}" class="switcher">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <small>Society</small>
+      <select name="society" onchange="this.form.submit()" aria-label="Switch society">
+        {% for s in switchable_societies %}<option value="{{ s.pk }}" {% if s.pk == society.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </form>
+    {% endif %}
     <div class="role"><small>Active role</small>{{ user.get_role_display }}</div>
     <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn ghost" type="submit">Logout</button></form>
   </div>
@@ -227,63 +237,36 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #f58634; outline-
 {% if user.role != 'resident' and request.resolver_match.app_name != 'portal' %}
 <nav class="subnav" id="sideMenu">
   <div class="drawer-head"><span>Menu</span><button class="drawer-close" id="menuClose" type="button" aria-label="Close menu">&times;</button></div>
-  {% with name=request.resolver_match.url_name %}
-  <a href="{% url 'society:dashboard' %}" class="{% if name == 'dashboard' %}active{% endif %}">Admin Dashboard</a>
-  {% if user|can:"plots_view" %}
-  <a href="{% url 'society:plot_map' %}" class="{% if name == 'plot_map' or name == 'plot_detail' or name == 'plot_create' or name == 'plot_update' %}active{% endif %}">Digital Plot Map &amp; Booking</a>
-  {% endif %}
-  {% if user|can:"customers_view" %}
-  <a href="{% url 'sales:customer_list' %}" class="{% if 'customer' in name %}active{% endif %}">Customers</a>
-  {% endif %}
-  {% if user|can:"bookings_view" %}
-  <a href="{% url 'sales:booking_list' %}" class="{% if 'booking' in name or 'installment' in name %}active{% endif %}">Bookings &amp; Installments</a>
-  {% endif %}
-  {% if user|can:"payments_view" %}
-  <a href="{% url 'sales:payment_list' %}" class="{% if 'payment' in name %}active{% endif %}">Payments &amp; Receipts</a>
-  {% endif %}
-  {% if user|can:"complaints_view" %}
-  <a href="{% url 'operations:complaint_list' %}" class="{% if 'complaint' in name %}active{% endif %}">Complaints &amp; Maintenance</a>
-  {% endif %}
-  {% if user|can:"gate_view" %}
-  <a href="{% url 'operations:gate_log' %}" class="{% if name == 'gate_log' %}active{% endif %}">Security &amp; Visitors</a>
-  {% endif %}
-  {% if user|can:"transfers_view" %}
-  <a href="{% url 'operations:transfer_list' %}" class="{% if 'transfer' in name %}active{% endif %}">Property Transfer</a>
-  {% endif %}
-  {% if user|can:"possession_view" %}
-  <a href="{% url 'operations:possession_list' %}" class="{% if 'possession' in name %}active{% endif %}">Possession</a>
-  {% endif %}
-  {% if user|can:"maintenance_view" %}
-  <a href="{% url 'operations:maintenance_list' %}" class="{% if 'maintenance' in name %}active{% endif %}">Maintenance Billing</a>
-  {% endif %}
-  {% if user|can:"finance_view" %}
-  <a href="{% url 'finance:home' %}" class="{% if request.resolver_match.app_name == 'finance' %}active{% endif %}">Accounts &amp; Finance</a>
-  {% endif %}
-  {% if user|can:"staff_view" %}
-  <a href="{% url 'staff:employees' %}" class="{% if request.resolver_match.app_name == 'staff' %}active{% endif %}">Staff &amp; HR</a>
-  {% endif %}
-  {% if user|can:"documents_view" %}
-  <a href="{% url 'documents:home' %}" class="{% if request.resolver_match.app_name == 'documents' %}active{% endif %}">Documents</a>
-  {% endif %}
-  {% if user|can:"audit_view" %}
-  <a href="{% url 'audit:log' %}" class="{% if request.resolver_match.app_name == 'audit' %}active{% endif %}">Audit Log</a>
-  {% endif %}
-  {% if user|can:"system_manage" %}
-  <a href="{% url 'backup:status' %}" class="{% if request.resolver_match.app_name == 'backup' %}active{% endif %}">System &amp; Backups</a>
-  {% endif %}
-  {% if user|can:"crm_view" %}
-  <a href="{% url 'crm:lead_list' %}" class="{% if request.resolver_match.app_name == 'crm' %}active{% endif %}">Leads &amp; CRM</a>
-  {% endif %}
+  {% with name=request.resolver_match.url_name app=request.resolver_match.app_name %}
+  <a href="{% url 'society:dashboard' %}" class="{% if name == 'dashboard' %}active{% endif %}">Dashboard</a>
+
+  {% if user|can:"plots_view" or user|can:"customers_view" or user|can:"bookings_view" or user|can:"payments_view" or user|can:"crm_view" %}<span class="navgroup">Sales</span>{% endif %}
+  {% if user|can:"plots_view" %}<a href="{% url 'society:plot_map' %}" class="{% if name == 'plot_map' or name == 'plot_detail' or name == 'plot_create' or name == 'plot_update' %}active{% endif %}">Plots</a>{% endif %}
+  {% if user|can:"customers_view" %}<a href="{% url 'sales:customer_list' %}" class="{% if 'customer' in name %}active{% endif %}">Customers</a>{% endif %}
+  {% if user|can:"bookings_view" %}<a href="{% url 'sales:booking_list' %}" class="{% if 'booking' in name or 'installment' in name %}active{% endif %}">Bookings</a>{% endif %}
+  {% if user|can:"payments_view" %}<a href="{% url 'sales:payment_list' %}" class="{% if 'payment' in name %}active{% endif %}">Payments</a>{% endif %}
+  {% if user|can:"crm_view" %}<a href="{% url 'crm:lead_list' %}" class="{% if app == 'crm' and name != 'inbox' and name != 'chat' %}active{% endif %}">Leads</a>{% endif %}
   {% if user|can:"crm_view" %}<a href="{% url 'crm:inbox' %}" class="{% if name == 'inbox' or name == 'chat' %}active{% endif %}">WhatsApp Inbox</a>{% endif %}
-  {% if user|can:"society_view" %}
-  <a href="{% url 'setup:overview' %}" class="{% if request.resolver_match.app_name == 'setup' %}active{% endif %}">Society Management</a>
-  {% endif %}
-  {% if user|can:"plots_view" or user|can:"payments_view" or user|can:"crm_all" %}
-  <a href="{% url 'reports:index' %}" class="{% if request.resolver_match.app_name == 'reports' %}active{% endif %}">Reports</a>
-  {% endif %}
-  {% if user|can:"payments_view" %}
-  <a href="{% url 'notifications:log' %}" class="{% if request.resolver_match.app_name == 'notifications' %}active{% endif %}">Notifications</a>
-  {% endif %}
+
+  {% if user|can:"transfers_view" or user|can:"possession_view" or user|can:"maintenance_view" or user|can:"complaints_view" or user|can:"gate_view" %}<span class="navgroup">Operations</span>{% endif %}
+  {% if user|can:"transfers_view" %}<a href="{% url 'operations:transfer_list' %}" class="{% if 'transfer' in name %}active{% endif %}">Transfers</a>{% endif %}
+  {% if user|can:"possession_view" %}<a href="{% url 'operations:possession_list' %}" class="{% if 'possession' in name %}active{% endif %}">Possession</a>{% endif %}
+  {% if user|can:"maintenance_view" %}<a href="{% url 'operations:maintenance_list' %}" class="{% if 'maintenance' in name %}active{% endif %}">Maintenance Billing</a>{% endif %}
+  {% if user|can:"complaints_view" %}<a href="{% url 'operations:complaint_list' %}" class="{% if 'complaint' in name %}active{% endif %}">Complaints</a>{% endif %}
+  {% if user|can:"gate_view" %}<a href="{% url 'operations:gate_log' %}" class="{% if name == 'gate_log' %}active{% endif %}">Security &amp; Visitors</a>{% endif %}
+
+  {% if user|can:"finance_view" or user|can:"staff_view" %}<span class="navgroup">Finance &amp; HR</span>{% endif %}
+  {% if user|can:"finance_view" %}<a href="{% url 'finance:home' %}" class="{% if app == 'finance' %}active{% endif %}">Accounts</a>{% endif %}
+  {% if user|can:"staff_view" %}<a href="{% url 'staff:employees' %}" class="{% if app == 'staff' %}active{% endif %}">Staff &amp; Payroll</a>{% endif %}
+
+  {% if user|can:"society_view" or user|can:"documents_view" or user|can:"audit_view" or user|can:"system_manage" or user|can:"payments_view" or user|can:"plots_view" or user|can:"crm_all" %}<span class="navgroup">Administration</span>{% endif %}
+  {% if user|can:"society_view" %}<a href="{% url 'setup:overview' %}" class="{% if app == 'setup' %}active{% endif %}">Society Setup</a>{% endif %}
+  {% if user|can:"documents_view" %}<a href="{% url 'documents:home' %}" class="{% if app == 'documents' %}active{% endif %}">Documents</a>{% endif %}
+  {% if user|can:"plots_view" or user|can:"payments_view" or user|can:"crm_all" %}<a href="{% url 'reports:index' %}" class="{% if app == 'reports' %}active{% endif %}">Reports</a>{% endif %}
+  {% if user|can:"payments_view" %}<a href="{% url 'notifications:log' %}" class="{% if app == 'notifications' %}active{% endif %}">Notifications</a>{% endif %}
+  {% if user|can:"audit_view" %}<a href="{% url 'audit:log' %}" class="{% if app == 'audit' %}active{% endif %}">Audit Log</a>{% endif %}
+  {% if user.is_superuser or user.role == 'super_admin' %}<a href="{% url 'accounts:permissions' %}" class="{% if name == 'permissions' %}active{% endif %}">Role Permissions</a>{% endif %}
+  {% if user|can:"system_manage" %}<a href="{% url 'backup:status' %}" class="{% if app == 'backup' %}active{% endif %}">System &amp; Backups</a>{% endif %}
   {% endwith %}
   <div class="drawer-foot">
     <div class="drawer-role"><small>Active role</small>{{ user.get_role_display }}</div>
@@ -312,5 +295,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #f58634; outline-
   {% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
+{% include "partials/confirm_dialog.html" %}
 </body>
 </html>

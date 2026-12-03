@@ -11,7 +11,7 @@ from society.models import Society
 
 def build_payslip_pdf(slip) -> bytes:
     employee = slip.employee
-    society = Society.objects.first()
+    society = getattr(employee, "society", None) or Society.objects.order_by("pk").first()
     buffer = BytesIO()
     width, height = A4
     pdf = canvas.Canvas(buffer, pagesize=A4)

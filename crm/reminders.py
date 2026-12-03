@@ -13,8 +13,10 @@ from . import services
 from .models import FollowUp, Lead, LeadActivity, SiteVisit
 
 
-def _society_name():
-    society = Society.objects.first()
+def _society_name(lead=None):
+    from society.scope import current_society
+
+    society = getattr(lead, "society", None) or current_society()
     return society.name if society else "Azan Villas"
 
 
@@ -67,7 +69,7 @@ def visit_confirmation(visit):
     where = f" for plot {visit.plot.plot_number}" if visit.plot_id else ""
     owner = lead.assigned_to
     who = f" {owner.get_full_name() or owner.username} will meet you." if owner else ""
-    body = (f"Dear {lead.name}, your site visit to {_society_name()}{where} is confirmed for "
+    body = (f"Dear {lead.name}, your site visit to {_society_name(lead)}{where} is confirmed for "
             f"{_local(visit.scheduled_at, '%A %d %b %Y at %H:%M')}.{who} Please reply here if you need to change the time.")
     return notify.queue_contact(lead=lead, phone=lead.phone, email=lead.email, kind=Notification.Kind.VISIT,
                                 subject="Site visit confirmed", body=body, dedupe_key=f"visit-confirm:{visit.pk}")
@@ -85,7 +87,7 @@ def visit_reminders(now=None):
         lead, when = visit.lead, _local(visit.scheduled_at, "%H:%M")
         queued += len(notify.queue_contact(
             lead=lead, phone=lead.phone, email=lead.email, kind=Notification.Kind.VISIT, subject="Site visit reminder",
-            body=f"Dear {lead.name}, a reminder that your site visit to {_society_name()} is today at {when}. "
+            body=f"Dear {lead.name}, a reminder that your site visit to {_society_name(lead)} is today at {when}. "
                  "We look forward to seeing you.", dedupe_key=f"visit-2h:{visit.pk}"))
         if lead.assigned_to_id:
             queued += len(notify.queue_staff(

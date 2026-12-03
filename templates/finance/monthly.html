@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Monthly ledger - {{ society.name|default:'ERP' }}{% endblock %}
+{% block extra_head %}{% include "finance/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <h2 style="margin:0 0 4px;">Monthly ledger &middot; {{ label }}
+        {% if closing %}<span class="chip reversed">Closed</span>{% else %}<span class="chip">Open</span>{% endif %}</h2>
+      <span class="muted">{% if closing %}Closed on {{ closing.closed_at|date:"d M Y" }}{% if closing.closed_by %} by {{ closing.closed_by.get_username }}{% endif %}. These figures are locked.{% else %}Live figures from the journal.{% endif %}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn ghost" href="{% url 'finance:archive' %}">Archive</a>
+      <a class="btn ghost" href="{% url 'finance:monthly_pdf' %}?month={{ month_value }}" target="_blank" rel="noopener">Print</a>
+      <a class="btn ghost" href="{% url 'finance:monthly_pdf' %}?month={{ month_value }}&amp;download=1">Download PDF</a>
+      <a class="btn ghost" href="{% url 'finance:home' %}">&larr; Finance</a>
+    </div>
+  </div>
+  <form method="get" class="toolbar" style="justify-content:flex-start;">
+    <a class="btn ghost sm" href="?month={{ prev_value }}">&larr; Previous</a>
+    <input class="input" type="month" name="month" value="{{ month_value }}" style="width:auto;">
+    <button class="btn sm" type="submit">Show</button>
+    <a class="btn ghost sm" href="?month={{ next_value }}">Next &rarr;</a>
+  </form>
+</div>
+
+<div class="stat-row" style="margin-top:18px;">
+  <div class="stat"><small>Opening cash &amp; bank</small><b>{{ d.opening_cash|money }}</b></div>
+  <div class="stat"><small>Money in</small><b style="color:var(--green);">{{ d.money_in|money }}</b></div>
+  <div class="stat"><small>Money out</small><b style="color:var(--orange);">{{ d.money_out|money }}</b></div>
+  <div class="stat"><small>Closing cash &amp; bank</small><b>{{ d.closing_cash|money }}</b></div>
+  <div class="stat"><small>Income</small><b>{{ d.income|money }}</b></div>
+  <div class="stat"><small>Expenses</small><b>{{ d.expense|money }}</b></div>
+  <div class="stat"><small>Net result</small><b class="{% if d.net < 0 %}neg{% endif %}">{{ d.net|money }}</b></div>
+</div>
+
+<div class="card">
+  <h3 class="section-title" style="margin-top:0;">Accounts this month</h3>
+  <table class="t">
+    <thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="num">Opening</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Closing</th></tr></thead>
+    <tbody>
+    {% for a in d.accounts %}
+      <tr><td>{{ a.code }}</td><td>{{ a.name }}</td><td>{{ a.type }}</td><td class="num">{{ a.opening|money }}</td>
+          <td class="num">{{ a.debit|money }}</td><td class="num">{{ a.credit|money }}</td><td class="num"><b>{{ a.closing|money }}</b></td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">No activity in this month.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can_close %}
+<div class="card" style="margin-top:18px;">
+  <h3 class="section-title" style="margin-top:0;">Close this month</h3>
+  <p class="muted">Closing locks {{ label }}: no entry can be added, changed or deleted in it, and the figures above are saved in the archive.</p>
+  <form method="post" action="{% url 'finance:month_close' %}" class="toolbar" style="justify-content:flex-start;" data-confirm="Close {{ label }}? No entry can be dated in this month afterwards.">
+    {% csrf_token %}<input type="hidden" name="month" value="{{ month_value }}">
+    <input class="input" name="note" maxlength="200" placeholder="Note (optional)" style="min-width:260px;">
+    <button class="btn" type="submit">Close {{ label }}</button>
+  </form>
+</div>
+{% endif %}
+{% if closing and can_reopen %}
+<div class="card" style="margin-top:18px;">
+  <form method="post" action="{% url 'finance:month_reopen' closing.pk %}" data-confirm="Reopen {{ label }}? Entries can be changed again and the frozen figures are discarded.">
+    {% csrf_token %}<button class="btn sm red" type="submit">Reopen {{ label }} (Super Admin)</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:18px;">
+  <h3 class="section-title" style="margin-top:0;">Journal entries ({{ entry_total }})</h3>
+  <table class="t">
+    <thead><tr><th>Entry</th><th>Date</th><th>Type</th><th>Description</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr><td><a href="{% url 'finance:entry' e.pk %}"><b>{{ e.number }}</b></a></td><td>{{ e.date|date:"d M Y" }}</td>
+          <td>{{ e.get_voucher_display }}</td><td>{{ e.memo }}</td><td class="num">{{ e.total|money }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">No entries in this month.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

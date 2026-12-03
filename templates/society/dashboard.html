@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load pkr perms %}
-{% block title %}Dashboard - Azan Villas ERP{% endblock %}
+{% block title %}Dashboard - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}
 <style>
   /* ---- Hero banner: slim 70px strip ---- */
@@ -75,7 +75,7 @@
     <div class="meta">
       <span class="tag">
         <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
-        Module 1: Real-Time Executive Control Center
+        Real-time executive overview
       </span>
       <span>{{ society.address }} &bull; Role Permission: <b>{{ user.get_role_display }}</b></span>
     </div>
@@ -83,6 +83,30 @@
   <div class="actions">
     {% if user|can:"bookings_manage" %}<a class="btn" href="{% url 'sales:booking_create' %}">+ New Plot Booking</a>{% endif %}
     {% if user|can:"plots_view" %}<a class="btn ghost" href="{% url 'society:plot_map' %}">Open Plot Map</a>{% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px;padding:16px 18px;">
+  <form method="get" class="toolbar" style="margin-bottom:12px;">
+    <div><h3 style="margin:0;">{{ society.name }} &mdash; society overview</h3>
+      <span class="muted">Every figure below belongs to this society only.</span></div>
+    {% if show_finance %}
+    <label class="muted" style="display:flex;align-items:center;gap:8px;">Month
+      <select name="month" onchange="this.form.submit()" style="width:auto;">
+        {% for m in period_choices %}<option value="{{ m|date:'Y-m' }}" {% if m == period %}selected{% endif %}>{{ m|date:"F Y" }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+  </form>
+  <div class="grid c4" style="gap:12px;">
+    <div class="card" style="padding:12px 16px;"><small class="muted">TOTAL PLOTS</small><div class="num" style="font-size:22px;font-weight:700;">{{ total_plots }}</div></div>
+    <div class="card" style="padding:12px 16px;"><small class="muted">TOTAL POSSESSIONS</small><div class="num" style="font-size:22px;font-weight:700;">{{ total_possessions }}</div><small class="muted">{{ possessions_in_progress }} in progress</small></div>
+    <div class="card" style="padding:12px 16px;"><small class="muted">TOTAL MEMBERS</small><div class="num" style="font-size:22px;font-weight:700;">{{ total_members }}</div></div>
+    {% if show_finance %}
+    <div class="card" style="padding:12px 16px;"><small class="muted">COLLECTION &mdash; {{ period|date:"M Y"|upper }}</small><div class="num" style="font-size:22px;font-weight:700;color:var(--green);">{{ month_collection|money }}</div><small class="muted">{{ month_payments_count }} payments this month</small></div>
+    <div class="card" style="padding:12px 16px;"><small class="muted">PENDING DUES</small><div class="num" style="font-size:22px;font-weight:700;color:var(--red);">{{ pending_dues_total|money }}</div><small class="muted">{{ overdue_count }} overdue installments</small></div>
+    <div class="card" style="padding:12px 16px;"><small class="muted">TOTAL PAYMENTS</small><div class="num" style="font-size:22px;font-weight:700;">{{ total_payments_sum|money }}</div><small class="muted">{{ total_payments_count }} verified payments</small></div>
+    {% endif %}
   </div>
 </div>
 

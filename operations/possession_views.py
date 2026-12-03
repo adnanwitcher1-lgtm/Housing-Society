@@ -47,7 +47,18 @@ def possession_list(request):
                              | Q(booking__customer__full_name__icontains=query)
                              | Q(booking__customer__cnic__icontains=query))
     open_count = sum(n for s, n in counts.items() if s not in ("handed_over", "rejected"))
+    # Plots marked "possession given" (also directly on the plot form) must show here even without a request.
+    done = {r.booking.plot_id: r for r in PossessionRequest.objects.filter(
+        status=PossessionRequest.Stage.HANDED_OVER).select_related("booking__customer")}
+    possessed = []
+    for plot in Plot.objects.filter(possession_status=Plot.Possession.POSSESSED).select_related("block__phase"):
+        req = done.get(plot.pk)
+        if query and query.lower() not in f"{plot.plot_number} {plot.owner_name} {req.booking.customer.full_name if req else ''}".lower():
+            continue
+        possessed.append({"plot": plot, "req": req,
+                          "owner": req.booking.customer.full_name if req else (plot.owner_name or "-")})
     return render(request, "operations/possession_list.html", {
+        "possessed": possessed, "possessed_count": len(possessed),
         "items": items[:200], "q": query, "selected_status": status, "statuses": PossessionRequest.Stage.choices,
         "open_count": open_count, "awaiting_admin": counts.get("charges_paid", 0) + counts.get("approved", 0),
         "done_count": counts.get("handed_over", 0), "rejected_count": counts.get("rejected", 0),
@@ -146,3 +157,15 @@ def possession_letter(request, pk):
     response = HttpResponse(build_possession_letter_pdf(req), content_type="application/pdf")
     response["Content-Disposition"] = f'inline; filename="{req.letter_no}.pdf"'
     return response
+
+@module_required("possession_manage")
+@require_POST
+def possession_delete(request, pk):
+    req = get_object_or_404(PossessionRequest, pk=pk)
+    if req.status == PossessionRequest.Stage.HANDED_OVER:
+        messages.error(request, "Possession has already been handed over. This is a permanent record and cannot be deleted.")
+        return redirect("operations:possession_detail", pk=pk)
+    reference = req.reference
+    req.delete()
+    messages.success(request, f"Possession request {reference} deleted.")
+    return redirect("operations:possession_list")

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms %}
-{% block title %}Complaints - Azan Villas ERP{% endblock %}
+{% block title %}Complaints - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
 {% block content %}
 <div class="stat-row">
@@ -12,7 +12,7 @@
 <div class="card">
   <div class="toolbar">
     <div>
-      <h2 style="margin:0 0 4px;">Complaints &amp; Maintenance (Modules 10 &amp; 11)</h2>
+      <h2 style="margin:0 0 4px;">Complaints &amp; Maintenance</h2>
       <span class="muted">Tickets sent by residents: assign staff, track status and resolve.</span>
     </div>
   </div>

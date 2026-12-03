@@ -11,6 +11,7 @@ urlpatterns = [
     path("crm/leads/new/", views.lead_create, name="lead_create"),
     path("crm/leads/<int:pk>/", views.lead_detail, name="lead_detail"),
     path("crm/leads/<int:pk>/edit/", views.lead_edit, name="lead_edit"),
+    path("crm/leads/<int:pk>/delete/", views.lead_delete, name="lead_delete"),
     path("crm/leads/<int:pk>/status/", views.lead_status, name="lead_status"),
     path("crm/leads/<int:pk>/temperature/", views.lead_temperature, name="lead_temperature"),
     path("crm/leads/<int:pk>/assign/", views.lead_assign, name="lead_assign"),

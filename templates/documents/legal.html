@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms %}
-{% block title %}Society legal documents - Azan Villas ERP{% endblock %}
+{% block title %}Society legal documents - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "documents/_style.html" %}{% endblock %}
 {% block content %}
 {% if attention %}

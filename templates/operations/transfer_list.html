@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load pkr perms %}
-{% block title %}Property Transfer - Azan Villas ERP{% endblock %}
+{% block title %}Property Transfer - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
 {% block content %}
 <div class="stat-row">
@@ -12,7 +12,7 @@
 <div class="card">
   <div class="toolbar">
     <div>
-      <h2 style="margin:0 0 4px;">Property Transfer (Module 8)</h2>
+      <h2 style="margin:0 0 4px;">Property Transfer</h2>
       <span class="muted">Request, dues clearance, fee, approval and transfer letter.</span>
     </div>
     {% if user|can:"transfers_manage" %}<a class="btn" href="{% url 'operations:transfer_create' %}">+ New transfer request</a>{% endif %}
@@ -24,6 +24,7 @@
       {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
     <button class="btn ghost" type="submit">Search</button>
+    {% include "partials/print_buttons.html" with kind="transfers" %}
   </form>
   <table class="t">
     <thead><tr><th>Transfer</th><th>Plot</th><th>From</th><th>To</th><th class="num">Fee</th><th>Stage</th><th></th></tr></thead>

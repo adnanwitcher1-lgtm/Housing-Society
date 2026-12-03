@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} - Azan Villas CRM{% endblock %}
+{% block title %}{{ title }} - {{ society.name|default:"CRM" }}{% endblock %}
 {% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
 {% block content %}
 <div class="card" style="max-width:760px;">

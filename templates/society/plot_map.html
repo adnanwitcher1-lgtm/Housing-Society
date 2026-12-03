@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load pkr perms %}
-{% block title %}Plot Map - Azan Villas ERP{% endblock %}
+{% block title %}Plot Map - {{ society.name|default:'ERP' }}{% endblock %}
 {% block content %}
 <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
   <div>
-    <h2 style="margin:0 0 4px;">Interactive Digital Plot Map &amp; Inventory (Modules 3 &amp; 4)</h2>
+    <h2 style="margin:0 0 4px;">Interactive Digital Plot Map &amp; Inventory</h2>
     <span class="muted">Click any plot tile to inspect ownership, possession status, or start a booking.</span>
   </div>
   <form method="get" class="filters">
@@ -16,6 +16,7 @@
       <option value="">All statuses</option>
       {% for value, label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
+    {% include "partials/print_buttons.html" with kind="plots" %}
     {% if user|can:"plots_manage" %}<a class="btn" href="{% url 'society:plot_create' %}">+ Add plot</a>{% endif %}
   </form>
 </div>

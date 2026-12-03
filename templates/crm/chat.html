@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Chat with {{ lead.name }} - Azan Villas CRM{% endblock %}
+{% block title %}Chat with {{ lead.name }} - {{ society.name|default:"CRM" }}{% endblock %}
 {% block extra_head %}{% include "crm/_style.html" %}
 <style>
   .thread { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 6px 2px; }

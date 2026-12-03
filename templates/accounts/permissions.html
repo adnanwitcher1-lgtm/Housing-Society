@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Role permissions - {{ society.name|default:'ERP' }}{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}
+<style>
+  .matrix td.c, .matrix th.c { text-align: center; width: 90px; }
+  .matrix input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--orange); }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+</style>{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Role permissions</h2>
+      <span class="muted">Choose what each role may View, Create, Edit and Delete in every module. The rules are enforced on the server, not just in the menu. Super Admin always has full access.</span></div>
+    <a class="btn ghost" href="{% url 'audit:log' %}?type=accounts.RolePermission">Permission change log</a>
+  </div>
+  <div class="tabs">
+    {% for value, label in roles %}<a class="btn {% if value != role %}ghost{% endif %} sm" href="?role={{ value }}">{{ label }}</a>{% endfor %}
+  </div>
+  <form method="post" action="{% url 'accounts:permission_save' %}">
+    {% csrf_token %}
+    <input type="hidden" name="role" value="{{ role }}">
+    <table class="t matrix">
+      <thead><tr><th>Module</th>{% for a, label in actions %}<th class="c">{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><b>{{ row.label }}</b>{% if row.customised %} <span class="chip">Customised</span>{% endif %}</td>
+          {% for a, on in row.cells %}<td class="c"><input type="checkbox" name="{{ row.slug }}__{{ a }}" {% if on %}checked{% endif %} aria-label="{{ row.label }} {{ a }}"></td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted">Ticking Create, Edit or Delete also turns on View. Changes apply the next time that user opens a page.</p>
+    <button class="btn" type="submit">Save {{ role_label }} permissions</button>
+  </form>
+  <form method="post" action="{% url 'accounts:permission_reset' %}" data-confirm="Reset {{ role_label }} to the default permissions?" style="margin-top:10px;">
+    {% csrf_token %}<input type="hidden" name="role" value="{{ role }}">
+    <button class="btn ghost" type="submit">Reset to default</button>
+  </form>
+</div>
+{% endblock %}

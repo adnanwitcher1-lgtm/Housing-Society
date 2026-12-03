@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load perms %}
+{% block title %}Societies - {{ society.name|default:'ERP' }}{% endblock %}
+{% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div><h2 style="margin:0 0 4px;">Societies</h2>
+      <span class="muted">Every society keeps its own plots, members, payments, possessions, staff and accounts. Use the Society selector in the top bar to switch.</span></div>
+    <div class="actions">
+      <a class="btn ghost" href="{% url 'setup:overview' %}">&larr; Society setup</a>
+      {% if owner %}<a class="btn" href="{% url 'setup:society_create' %}">+ Add society</a>{% endif %}
+    </div>
+  </div>
+  <table class="t">
+    <thead><tr><th>Society</th><th class="num">Phases</th><th class="num">Plots</th><th class="num">Members</th><th class="num">Staff</th><th></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><b>{{ row.obj.name }}</b>{% if row.active %} <span class="chip available">Active</span>{% endif %}<br><small class="muted">{{ row.obj.address|default:"-" }}</small></td>
+        <td class="num">{{ row.usage.phases }}</td><td class="num">{{ row.usage.plots }}</td>
+        <td class="num">{{ row.usage.members }}</td><td class="num">{{ row.usage.staff }}</td>
+        <td class="num"><div class="actions" style="justify-content:flex-end;">
+          {% if not row.active %}<form method="post" action="{% url 'society:switch' %}">{% csrf_token %}<input type="hidden" name="society" value="{{ row.obj.pk }}"><input type="hidden" name="next" value="{% url 'society:dashboard' %}"><button class="btn ghost sm" type="submit">Switch to</button></form>{% endif %}
+          {% if can_manage %}<a class="btn ghost sm" href="{% url 'setup:society_edit' row.obj.pk %}">Edit</a>{% endif %}
+          {% if owner and not row.active %}<form method="post" action="{% url 'setup:society_delete' row.obj.pk %}" data-confirm="Delete society {{ row.obj.name }}? Only a society with no data can be deleted."><button class="btn ghost sm danger-text" type="submit">Delete</button>{% csrf_token %}</form>{% endif %}
+        </div></td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="muted">No societies yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,6 +1,8 @@
 from django.db import models
 from django.db.models import Q
 
+from society.models import ScopedManager
+
 
 class Notification(models.Model):
     class Channel(models.TextChoices):
@@ -37,6 +39,8 @@ class Notification(models.Model):
     dedupe_key = models.CharField(max_length=120, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+
+    objects = ScopedManager("customer__society", "lead__society", allow_empty=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]

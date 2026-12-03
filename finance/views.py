@@ -3,6 +3,7 @@ from datetime import date
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
+from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -11,7 +12,7 @@ from accounts.permissions import module_required
 
 from . import autopost, services, statements
 from .forms import AccountForm, VoucherForm
-from .models import Account, JournalEntry
+from .models import Account, JournalEntry, MonthClosing
 
 
 def _error(error):
@@ -169,3 +170,105 @@ def post_missing(request):
     else:
         messages.success(request, f"Posted {result['posted']} entries to the ledger.")
     return redirect("finance:home")
+
+
+# ---------- Monthly ledger and financial archive ----------
+
+def _month(value):
+    """'2026-03' -> (2026, 3); anything else -> the current month."""
+    today = timezone.localdate()
+    try:
+        year, month = (int(part) for part in value.split("-"))
+        if 2000 <= year <= 2100 and 1 <= month <= 12:
+            return year, month
+    except (AttributeError, ValueError):
+        pass
+    return today.year, today.month
+
+
+def _shift(year, month, step):
+    index = year * 12 + (month - 1) + step
+    return index // 12, index % 12 + 1
+
+
+def _is_super(user):
+    return user.is_superuser or user.role == "super_admin"
+
+
+def _monthly_context(request):
+    year, month = _month(request.GET.get("month", ""))
+    closing = MonthClosing.objects.filter(year=year, month=month).select_related("closed_by").first()
+    data = closing.snapshot if closing else services.month_summary(year, month)
+    start, end = services.month_bounds(year, month)
+    return year, month, closing, data, start, end
+
+
+@module_required("finance_view")
+def monthly(request):
+    services.ensure_chart()
+    year, month, closing, data, start, end = _monthly_context(request)
+    today = timezone.localdate()
+    prev_year, prev_month = _shift(year, month, -1)
+    next_year, next_month = _shift(year, month, 1)
+    entries_qs = JournalEntry.objects.filter(date__gte=start, date__lte=end).prefetch_related("lines")
+    return render(request, "finance/monthly.html", {
+        "year": year, "month": month, "month_value": f"{year}-{month:02d}", "label": start.strftime("%B %Y"),
+        "closing": closing, "d": data, "entries": list(entries_qs[:300]), "entry_total": entries_qs.count(),
+        "prev_value": f"{prev_year}-{prev_month:02d}", "next_value": f"{next_year}-{next_month:02d}",
+        "can_close": request.user.has_module("finance_manage") and not closing and (year, month) < (today.year, today.month),
+        "can_reopen": _is_super(request.user),
+        "can_manage": request.user.has_module("finance_manage"),
+    })
+
+
+@module_required("finance_view")
+def monthly_pdf(request):
+    from reports.views import _pdf_response
+
+    year, month, closing, data, start, end = _monthly_context(request)
+    rows = [[a["code"], a["name"], a["type"], a["opening"], a["debit"], a["credit"], a["closing"]] for a in data["accounts"]]
+    state = f"Closed {timezone.localtime(closing.closed_at):%d %b %Y}" if closing else "Open month (live figures)"
+    report = {
+        "title": f"Monthly Ledger - {start:%B %Y}",
+        "headers": ["Code", "Account", "Type", "Opening", "Debit", "Credit", "Closing"], "rows": rows,
+        "money": [3, 4, 5, 6],
+        "summary": [("Opening cash & bank", f"PKR {data['opening_cash']:,}"), ("Money in", f"PKR {data['money_in']:,}"),
+                    ("Money out", f"PKR {data['money_out']:,}"), ("Closing cash & bank", f"PKR {data['closing_cash']:,}"),
+                    ("Net result", f"PKR {data['net']:,}")],
+    }
+    return _pdf_response(request, report, state, f"monthly-ledger-{year}-{month:02d}")
+
+
+@module_required("finance_manage")
+@require_POST
+def month_close(request):
+    year, month = _month(request.POST.get("month", ""))
+    try:
+        closing = services.close_month(year, month, request.user, request.POST.get("note", ""))
+    except ValidationError as error:
+        messages.error(request, _error(error))
+    else:
+        messages.success(request, f"{closing.label} is closed. Its figures are now locked in the archive.")
+    return redirect(f"{reverse('finance:monthly')}?month={year}-{month:02d}")
+
+
+@module_required("finance_manage")
+@require_POST
+def month_reopen(request, pk):
+    if not _is_super(request.user):
+        raise PermissionDenied
+    closing = get_object_or_404(MonthClosing, pk=pk)
+    label, value = closing.label, f"{closing.year}-{closing.month:02d}"
+    services.reopen_month(closing)
+    messages.success(request, f"{label} is open again.")
+    return redirect(f"{reverse('finance:monthly')}?month={value}")
+
+
+@module_required("finance_view")
+def archive(request):
+    year = request.GET.get("year", "")
+    closings = MonthClosing.objects.select_related("closed_by")
+    if year.isdigit():
+        closings = closings.filter(year=int(year))
+    years = MonthClosing.objects.values_list("year", flat=True).distinct().order_by("-year")
+    return render(request, "finance/archive.html", {"closings": closings, "years": years, "selected_year": year})

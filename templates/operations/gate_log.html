@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms %}
-{% block title %}Security &amp; Visitors - Azan Villas ERP{% endblock %}
+{% block title %}Security &amp; Visitors - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "operations/_style.html" %}{% endblock %}
 {% block content %}
 <div class="stat-row">

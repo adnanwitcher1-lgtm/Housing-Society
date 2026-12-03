@@ -3,8 +3,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Account, JournalEntry
+import calendar
+from datetime import date as _date
+
+from .models import Account, JournalEntry, MonthClosing
 from .models import JournalLine
+from . import statements
 from .statements import account_balance
 
 # (code, name, type, kind) - created automatically the first time the finance pages are opened.
@@ -136,3 +140,44 @@ def set_account_active(account, active):
         _require(account_balance(account) == 0, "Only an account with a zero balance can be deactivated.")
     account.is_active = active
     account.save(update_fields=["is_active"])
+
+
+# ---------- Monthly ledger and month closing ----------
+
+def month_bounds(year, month):
+    return _date(year, month, 1), _date(year, month, calendar.monthrange(year, month)[1])
+
+
+def month_summary(year, month):
+    """All the figures of one month as plain numbers (so they can be frozen as JSON)."""
+    start, end = month_bounds(year, month)
+    cash = statements.daily_cash(start, end)
+    pl = statements.profit_and_loss(start, end)
+    totals = statements.totals_by_account(date_from=start, date_to=end)
+    accounts = []
+    for account in Account.objects.order_by("code"):
+        debit, credit = totals.get(account.pk, (0, 0))
+        opening = account_balance(account, before=start)
+        closing = opening + statements.signed(account, debit, credit)
+        if debit or credit or opening or closing:
+            accounts.append({"code": account.code, "name": account.name, "type": account.get_type_display(),
+                             "opening": opening, "debit": debit, "credit": credit, "closing": closing})
+    return {"year": year, "month": month, "opening_cash": cash["opening"], "money_in": cash["total_in"],
+            "money_out": cash["total_out"], "closing_cash": cash["closing"], "income": pl["total_income"],
+            "expense": pl["total_expense"], "net": pl["net"], "accounts": accounts,
+            "entries": JournalEntry.objects.filter(date__gte=start, date__lte=end).count()}
+
+
+@transaction.atomic
+def close_month(year, month, user=None, note=""):
+    today = timezone.localdate()
+    _require(1 <= month <= 12 and 2000 <= year <= 2100, "Choose a valid month.")
+    _require((year, month) < (today.year, today.month), "Only a month that has finished can be closed.")
+    _require(not MonthClosing.objects.filter(year=year, month=month).exists(), "This month is already closed.")
+    return MonthClosing.objects.create(year=year, month=month, snapshot=month_summary(year, month),
+                                       note=(note or "").strip()[:200], closed_by=user)
+
+
+@transaction.atomic
+def reopen_month(closing):
+    closing.delete()

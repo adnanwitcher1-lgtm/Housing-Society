@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}                      
-{% block title %}Login - Azan Villas ERP{% endblock %}
+{% block title %}Login - {{ society.name|default:'ERP' }}{% endblock %}
 {% block content %}
 <div class="login-wrap">
   <div class="card">

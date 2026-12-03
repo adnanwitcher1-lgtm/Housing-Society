@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Audit log - Azan Villas ERP{% endblock %}
+{% block title %}Audit log - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}
 <style>
   .btn.sm { padding: 6px 12px; font-size: 13px; }
@@ -43,7 +43,7 @@
         <td>{% if e.username %}<b>{{ e.username }}</b>{% if e.role %}<br><small class="muted">{{ e.role }}</small>{% endif %}{% else %}<span class="muted">system</span>{% endif %}</td>
         <td><span class="chip {{ e.action }}">{{ e.get_action_display }}</span></td>
         <td>{% if e.object_type %}{{ e.object_repr }}<br><small class="muted">{{ e.object_type }} #{{ e.object_id }}</small>{% else %}-{% endif %}</td>
-        <td class="det">{{ e.details|default:"-" }}</td>
+        <td class="det">{% if e.changes %}{% for c in e.changes %}<div><b>{{ c.field }}</b>: {% if c.old %}<span class="muted">{{ c.old }}</span> &rarr; {% endif %}<b>{{ c.new }}</b></div>{% endfor %}{% else %}{{ e.details|default:"-" }}{% endif %}</td>
         <td>{{ e.ip|default:"-" }}</td>
       </tr>
     {% empty %}<tr><td colspan="6" class="muted">No events for this selection.</td></tr>{% endfor %}

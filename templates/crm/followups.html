@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Follow-ups - Azan Villas CRM{% endblock %}
+{% block title %}Follow-ups - {{ society.name|default:"CRM" }}{% endblock %}
 {% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
 {% block content %}
 <div class="toolbar" style="margin-bottom:14px;">

@@ -228,3 +228,57 @@ def leave_action(request, pk, action):
     else:
         messages.success(request, f"{leave.reference}: {action} done.")
     return redirect("staff:leave_list")
+
+@module_required("staff_manage")
+@require_POST
+def employee_delete(request, pk):
+    employee = get_object_or_404(Employee, pk=pk)
+    if employee.payslips.exists() or employee.attendance.exists() or employee.leaves.exists():
+        messages.error(request, f"{employee.full_name} has payroll, attendance or leave history, so the record is kept. "
+                                "Use \"Mark as left\" instead.")
+        return redirect("staff:employee", pk=pk)
+    name = employee.full_name
+    employee.delete()
+    messages.success(request, f"Employee {name} deleted.")
+    return redirect("staff:employees")
+
+
+@module_required("staff_manage")
+@require_POST
+def org_delete(request, kind, pk):
+    if kind == "department":
+        obj = get_object_or_404(Department, pk=pk)
+        in_use = obj.employees.exists() or obj.designations.exists()
+        reason = "it still has designations or employees"
+    elif kind == "designation":
+        obj = get_object_or_404(Designation, pk=pk)
+        in_use = obj.employees.exists()
+        reason = "employees are assigned to it"
+    else:
+        raise PermissionDenied
+    if in_use:
+        messages.error(request, f"{obj.name} cannot be deleted because {reason}. Deactivate it instead.")
+    else:
+        name = obj.name
+        obj.delete()
+        messages.success(request, f"{kind.title()} {name} deleted.")
+    return redirect("staff:org")
+
+
+@module_required("staff_manage")
+@require_POST
+def org_rename(request, kind, pk):
+    model = {"department": Department, "designation": Designation}.get(kind)
+    if model is None:
+        raise PermissionDenied
+    obj = get_object_or_404(model, pk=pk)
+    name = (request.POST.get("name") or "").strip()
+    if not name:
+        messages.error(request, "Enter a name.")
+    elif model.objects.exclude(pk=pk).filter(name__iexact=name, **({"department": obj.department} if kind == "designation" else {})).exists():
+        messages.error(request, f"{name} already exists.")
+    else:
+        obj.name = name
+        obj.save()
+        messages.success(request, f"{kind.title()} renamed to {name}.")
+    return redirect("staff:org")

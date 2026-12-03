@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load perms pkr %}
-{% block title %}Pipeline - Azan Villas CRM{% endblock %}
+{% block title %}Pipeline - {{ society.name|default:"CRM" }}{% endblock %}
 {% block extra_head %}{% include "crm/_style.html" %}{% endblock %}
 {% block content %}
 <div class="toolbar" style="margin-bottom:14px;">

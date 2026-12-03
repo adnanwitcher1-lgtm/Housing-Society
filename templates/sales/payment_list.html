@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load pkr perms %}
-{% block title %}Payments - Azan Villas ERP{% endblock %}
+{% block title %}Payments - {{ society.name|default:'ERP' }}{% endblock %}
 {% block content %}
 <div class="grid c4">
   <div class="card kpi"><small>Cash &amp; bank inflow today</small><div class="num" style="color:var(--green);">{{ inflow_today|money }}</div><span class="muted">Verified payments only</span></div>
@@ -35,9 +35,10 @@
 <div class="card" style="margin-top:20px;">
   <div class="toolbar">
     <div>
-      <h2 style="margin:0 0 4px;">Installment Schedule &amp; Payment Verification (Module 7)</h2>
+      <h2 style="margin:0 0 4px;">Installment Schedule &amp; Payment Verification</h2>
       <span class="muted">Record payments and print QR receipts. Cash and bank transfers are verified instantly; cheques and online payments wait for verification.</span>
     </div>
+    {% include "partials/print_buttons.html" with kind="payments" %}
     <div class="filterbox">
       <a class="btn {% if flt == 'all' %}{% else %}ghost{% endif %}" href="?f=all" style="{% if flt != 'all' %}border:0;{% endif %}">Recent</a>
       <a class="btn {% if flt == 'pending' %}{% else %}ghost{% endif %}" href="?f=pending" style="{% if flt != 'pending' %}border:0;{% endif %}">Pending</a>

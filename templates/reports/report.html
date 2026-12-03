@@ -21,6 +21,8 @@
     <button class="btn" type="submit">Apply</button>
         <a class="btn ghost" href="?from={{ today|date:'Y-m-d' }}&amp;to={{ today|date:'Y-m-d' }}">Today</a>
     {% endif %}
+    <a class="btn ghost" href="{% url 'reports:report_pdf' key %}?from={{ d_from|date:'Y-m-d' }}&amp;to={{ d_to|date:'Y-m-d' }}" target="_blank" rel="noopener">Print</a>
+    <a class="btn ghost" href="{% url 'reports:report_pdf' key %}?from={{ d_from|date:'Y-m-d' }}&amp;to={{ d_to|date:'Y-m-d' }}&amp;download=1">Download PDF</a>
     <a class="btn ghost" href="{% url 'reports:export' key %}{% if uses_dates %}?from={{ d_from|date:'Y-m-d' }}&amp;to={{ d_to|date:'Y-m-d' }}{% endif %}">Download Excel</a>
   </form>
 </div>

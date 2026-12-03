@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from society.models import SocietyOwned, ScopedManager
 
 
 def phone_digits(value: str) -> str:
@@ -12,7 +13,7 @@ def phone_key(value: str) -> str:
     return phone_digits(value)[-10:]
 
 
-class Lead(models.Model):
+class Lead(SocietyOwned):
     """Layer 2: a sales enquiry before it becomes a customer."""
 
     class Source(models.TextChoices):
@@ -125,6 +126,8 @@ class LeadActivity(models.Model):
     response = models.CharField(max_length=14, choices=Response.choices, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = ScopedManager("lead__society")
+
     class Meta:
         ordering = ["-created_at", "-pk"]
 
@@ -144,6 +147,8 @@ class FollowUp(models.Model):
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="followups")
     escalated_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    objects = ScopedManager("lead__society")
 
     class Meta:
         ordering = ["done", "due_at"]
@@ -166,6 +171,8 @@ class SiteVisit(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SCHEDULED)
     feedback = models.CharField(max_length=300, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    objects = ScopedManager("lead__society")
 
     class Meta:
         ordering = ["-scheduled_at"]

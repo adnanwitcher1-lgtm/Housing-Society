@@ -1,7 +1,8 @@
 from django.db import models
+from society.models import SocietyOwned
 
 
-class Announcement(models.Model):
+class Announcement(SocietyOwned):
     """Society notices shown on the resident portal. Manage them from /admin/ for now."""
 
     society = models.ForeignKey("society.Society", on_delete=models.CASCADE, related_name="announcements")

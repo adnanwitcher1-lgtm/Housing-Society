@@ -71,8 +71,10 @@ def _history(lead, limit=8):
     return turns
 
 
-def _society_name():
-    society = Society.objects.first()
+def _society_name(lead=None):
+    from society.scope import current_society
+
+    society = getattr(lead, "society", None) or current_society()
     return society.name if society else "Azan Villas"
 
 

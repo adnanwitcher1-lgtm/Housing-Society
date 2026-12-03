@@ -46,7 +46,7 @@ def _text(obj):
         return f"{obj._meta.label} #{obj.pk}"
 
 
-def record(action, *, user=None, request=None, obj=None, username="", details=""):
+def record(action, *, user=None, request=None, obj=None, username="", details="", changes=None):
     """Add one event. The user and IP come from the current request when it is not given."""
     request = request or current_request()
     if user is None and request is not None:
@@ -62,6 +62,7 @@ def record(action, *, user=None, request=None, obj=None, username="", details=""
                 object_id=str(obj.pk)[:40] if obj is not None and obj.pk is not None else "",
                 object_repr=_text(obj) if obj is not None else "",
                 details=_mask_cnic(details or "")[:1000],
+                changes=[{k: _mask_cnic(str(v))[:80] for k, v in c.items()} for c in (changes or [])][:40],
                 ip=client_ip(request) if request is not None else "",
                 user_agent=request.META.get("HTTP_USER_AGENT", "")[:200] if request is not None else "")
     except Exception:

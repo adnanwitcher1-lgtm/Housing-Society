@@ -1,0 +1,5 @@
+{# usage: {% include "partials/print_buttons.html" with kind="customers" %} #}
+<span class="actions no-print">
+  <a class="btn ghost sm" href="{% url 'reports:list_pdf' kind %}?{{ request.GET.urlencode }}" target="_blank" rel="noopener">Print</a>
+  <a class="btn ghost sm" href="{% url 'reports:list_pdf' kind %}?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}download=1">Download PDF</a>
+</span>

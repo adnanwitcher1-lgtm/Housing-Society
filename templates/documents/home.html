@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load perms %}
-{% block title %}Documents - Azan Villas ERP{% endblock %}
+{% block title %}Documents - {{ society.name|default:'ERP' }}{% endblock %}
 {% block extra_head %}{% include "documents/_style.html" %}{% endblock %}
 {% block content %}
 <div class="card">
   <div class="toolbar">
-    <div><h2 style="margin:0 0 4px;">Documents (Module 15)</h2>
+    <div><h2 style="margin:0 0 4px;">Documents</h2>
       <span class="muted">Allotment letters, sale agreements and NOCs. Every document carries a QR code for verification.</span></div>
     {% if user|can:"documents_legal" %}<a class="btn ghost" href="{% url 'documents:legal' %}">Society legal documents</a>{% endif %}
   </div>

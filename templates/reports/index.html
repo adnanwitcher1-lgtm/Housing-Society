@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Reports - Azan Villas{% endblock %}
+{% block title %}Reports - {{ society.name|default:"ERP" }}{% endblock %}
 {% block content %}
 <h2 style="margin:0 0 4px;">Reports &amp; Analytics</h2>
 <p class="muted" style="margin:0 0 16px;">Pick a report. Every report can be downloaded as Excel.</p>

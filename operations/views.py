@@ -336,3 +336,25 @@ def transfer_letter(request, pk):
     response = HttpResponse(build_transfer_letter_pdf(transfer), content_type="application/pdf")
     response["Content-Disposition"] = f'inline; filename="{transfer.letter_no}.pdf"'
     return response
+
+@module_required("complaints_manage")
+@require_POST
+def complaint_delete(request, pk):
+    complaint = get_object_or_404(Complaint, pk=pk)
+    reference = complaint.reference if hasattr(complaint, "reference") else f"#{pk}"
+    complaint.delete()
+    messages.success(request, f"Complaint {reference} deleted.")
+    return redirect("operations:complaint_list")
+
+
+@module_required("transfers_manage")
+@require_POST
+def transfer_delete(request, pk):
+    transfer = get_object_or_404(PropertyTransfer, pk=pk)
+    if transfer.status == PropertyTransfer.Stage.COMPLETED:
+        messages.error(request, "A completed transfer is a permanent record and cannot be deleted.")
+        return redirect("operations:transfer_detail", pk=pk)
+    reference = transfer.reference
+    transfer.delete()
+    messages.success(request, f"Transfer {reference} deleted.")
+    return redirect("operations:transfer_list")
