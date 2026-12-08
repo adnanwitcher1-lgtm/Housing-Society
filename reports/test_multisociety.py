@@ -105,3 +105,41 @@ class MultiSocietyTests(TestCase):
     def test_no_society_active_outside_requests(self):
         self.assertIsNone(current_society_id())
         self.assertEqual(Plot.objects.count(), 2)
+
+
+class FormChoiceScopingTests(TestCase):
+    """Dropdowns of forms (built at import time) must only offer the active society's records."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser("boss2", password="x-Strong-pass-1", role="super_admin")
+        cls.s1, cls.p1 = make_society("Alpha Society", "A-1")
+        cls.s2, cls.p2 = make_society("Beta Society", "B-1")
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_plot_form_only_offers_blocks_of_the_active_society(self):
+        self.client.post(reverse("society:switch"), {"society": self.s1.pk, "next": "/"})
+        page = self.client.get(reverse("society:plot_create")).content.decode()
+        select = page.split('id="id_block"')[1].split("</select>")[0]
+        self.assertIn(f'value="{self.p1.block_id}"', select)
+        self.assertNotIn(f'value="{self.p2.block_id}"', select)
+
+    def test_plot_cannot_be_added_to_a_block_of_another_society(self):
+        self.client.post(reverse("society:switch"), {"society": self.s1.pk, "next": "/"})
+        response = self.client.post(reverse("society:plot_create"), {
+            "block": self.p2.block_id, "plot_number": "Z-9", "size_marla": "5", "category": "residential",
+            "price": "100", "status": "available", "development_status": "developed",
+            "possession_status": "not_possessed"})
+        self.assertEqual(response.status_code, 200)               # form error, no redirect to a 404
+        self.assertFalse(Plot._base_manager.filter(plot_number="Z-9").exists())
+
+    def test_new_plot_opens_after_saving(self):
+        self.client.post(reverse("society:switch"), {"society": self.s2.pk, "next": "/"})
+        response = self.client.post(reverse("society:plot_create"), {
+            "block": self.p2.block_id, "plot_number": "B-2", "size_marla": "5", "category": "residential",
+            "price": "100", "status": "available", "development_status": "developed",
+            "possession_status": "not_possessed"}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "B-2")

@@ -37,7 +37,18 @@ def current_society():
     return Society.objects.order_by("pk").first()
 
 
-class ScopedManager(models.Manager):
+class ScopedQuerySet(models.QuerySet):
+    """Remembers which society it was narrowed to (None = built outside a request, e.g. at import time)."""
+
+    _scoped_to = None
+
+    def _clone(self):
+        clone = super()._clone()
+        clone._scoped_to = self._scoped_to
+        return clone
+
+
+class ScopedManager(models.Manager.from_queryset(ScopedQuerySet)):
     """Filter by the active society through one or more lookup paths (several paths = any of them matches).
 
     allow_empty=True also keeps rows where every path is empty (e.g. a notification with no customer or lead)."""
@@ -47,11 +58,7 @@ class ScopedManager(models.Manager):
         self.paths = paths
         self.allow_empty = allow_empty
 
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        sid = _current.get()
-        if not sid:
-            return queryset
+    def condition(self, sid):
         condition = Q()
         for path in self.paths:
             condition |= Q(**{path: sid})
@@ -60,4 +67,42 @@ class ScopedManager(models.Manager):
             for path in self.paths:
                 empty &= Q(**{f"{path}__isnull": True})
             condition |= empty
-        return queryset.filter(condition)
+        return condition
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        sid = _current.get()
+        if not sid:
+            return queryset
+        queryset = queryset.filter(self.condition(sid))
+        queryset._scoped_to = sid
+        return queryset
+
+
+def rescope(queryset):
+    """A queryset built while no society was active (e.g. a form field defined at import time) is narrowed to
+    the society of the current request. Anything else is returned unchanged."""
+    sid = _current.get()
+    manager = getattr(queryset.model, "_default_manager", None)
+    if sid and isinstance(manager, ScopedManager) and isinstance(queryset, ScopedQuerySet) and queryset._scoped_to is None:
+        queryset = queryset.filter(manager.condition(sid))
+        queryset._scoped_to = sid
+    return queryset
+
+
+def install_form_scoping():
+    """Every ModelChoiceField gets its choices re-narrowed to the active society each time a form is created."""
+    from django.forms.models import ModelChoiceField
+
+    if getattr(ModelChoiceField, "_society_scoped", False):
+        return
+    original = ModelChoiceField.__deepcopy__
+
+    def __deepcopy__(self, memo):
+        result = original(self, memo)
+        if result.queryset is not None:
+            result.queryset = rescope(result.queryset)
+        return result
+
+    ModelChoiceField.__deepcopy__ = __deepcopy__
+    ModelChoiceField._society_scoped = True
