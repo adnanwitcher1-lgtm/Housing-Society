@@ -13,7 +13,7 @@ class StyledForm(forms.ModelForm):
 class SocietyForm(StyledForm):
     class Meta:
         model = Society
-        fields = ["name", "address", "registration_no", "phone", "email", "rules"]
+        fields = ["name", "logo", "address", "registration_no", "phone", "email", "rules"]
         widgets = {"rules": forms.Textarea(attrs={"rows": 5})}
 
 

@@ -53,5 +53,9 @@ def photo_path(instance, filename):
     return _random_name("customers", filename)
 
 
+def logo_path(instance, filename):
+    return _random_name("society_logos", filename)
+
+
 def society_path(instance, filename):
     return _random_name("society_docs", filename)

@@ -7,7 +7,7 @@ class PlotForm(forms.ModelForm):
     class Meta:
         model = Plot
         fields = [
-            "block", "plot_number", "size_marla", "category", "price", "cost_price", "location",
+            "block", "plot_number", "size_marla", "dimensions", "category", "price", "cost_price", "location",
             "status", "development_status", "possession_status", "owner_name",
         ]
 

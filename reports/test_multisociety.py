@@ -54,8 +54,21 @@ class MultiSocietyTests(TestCase):
 
     def test_new_records_get_the_active_society(self):
         self.switch(self.s2)
-        self.client.post(reverse("sales:customer_create"), {
-            "full_name": "New Beta", "phone": "0302", "cnic": "33100-7654321-1"})
+        import io
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from PIL import Image
+
+        def photo():
+            buffer = io.BytesIO()
+            Image.new("RGB", (8, 8)).save(buffer, "PNG")
+            return SimpleUploadedFile("p.png", buffer.getvalue(), content_type="image/png")
+
+        with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            self.client.post(reverse("sales:customer_create"), {
+                "full_name": "New Beta", "phone": "0302", "cnic": "33100-7654321-1",
+                "photo": photo(), "nominee_photo": photo()})
         created = Customer._base_manager.get(cnic="33100-7654321-1")
         self.assertEqual(created.society_id, self.s2.pk)
 

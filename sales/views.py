@@ -1,3 +1,6 @@
+import base64
+import io
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
@@ -8,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from PIL import Image, ImageOps
 
 from accounts.permissions import module_required
 from society.models import Plot
@@ -141,10 +145,35 @@ def booking_cancel(request, pk):
     return redirect("sales:booking_detail", pk=booking.pk)
 
 
+def _image_data(field_file):
+    """A stored picture as a data: URI, so it prints without /media/ being public. "" if missing or unreadable."""
+    if not field_file:
+        return ""
+    try:
+        with field_file.open("rb") as handle, Image.open(handle) as original:
+            picture = ImageOps.exif_transpose(original)
+            picture.thumbnail((600, 600))
+            buffer = io.BytesIO()
+            picture.convert("RGBA").save(buffer, "PNG")
+    except (OSError, ValueError):
+        return ""
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
 @module_required("bookings_view")
 def booking_print(request, pk):
     booking = get_object_or_404(Booking.objects.select_related("customer", "plot__block__phase__society"), pk=pk)
-    return render(request, "sales/booking_print.html", _booking_context(booking))
+    customer, plot = booking.customer, booking.plot
+    society = plot.block.phase.society
+    context = _booking_context(booking)
+    context.update(
+        society=society,
+        logo=_image_data(society.logo),
+        buyer_photo=_image_data(customer.photo),
+        nominee_photo=_image_data(customer.nominee_photo),
+        rate_per_marla=round(booking.total_price / plot.size_marla) if plot.size_marla else 0,
+    )
+    return render(request, "sales/booking_print.html", context)
 
 
 @module_required("bookings_view")

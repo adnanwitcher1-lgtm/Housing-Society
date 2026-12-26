@@ -21,11 +21,14 @@ class Customer(SocietyOwned):
     cnic = models.CharField("CNIC", max_length=15, validators=[cnic_validator], help_text="e.g. 33100-1234567-1")
     cnic_document = models.FileField("CNIC document", upload_to=cnic_path, blank=True, validators=[validate_customer_file])
     photo = models.ImageField("Photograph", upload_to=photo_path, blank=True, validators=[validate_photo])
+    father_name = models.CharField("Son / daughter / wife of", max_length=150, blank=True)
+    date_of_birth = models.DateField(null=True, blank=True)
 
     nominee_name = models.CharField(max_length=150, blank=True)
     nominee_cnic = models.CharField(max_length=15, blank=True, validators=[cnic_validator])
     nominee_relation = models.CharField(max_length=60, blank=True)
     nominee_phone = models.CharField(max_length=20, blank=True)
+    nominee_photo = models.ImageField("Nominee photograph", upload_to=photo_path, blank=True, validators=[validate_photo])
 
     emergency_name = models.CharField("Emergency contact name", max_length=150, blank=True)
     emergency_phone = models.CharField("Emergency contact phone", max_length=20, blank=True)

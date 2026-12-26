@@ -59,7 +59,7 @@
 
   <h3 class="section-title">Other documents of this booking</h3>
   <ul style="line-height:2;">
-    <li><a href="{% url 'sales:booking_print' b.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Booking form</a></li>
+    <li><a href="{% url 'sales:booking_print' b.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Sales contract</a></li>
     <li><a href="{% url 'sales:installment_statement' b.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Installment statement</a></li>
     {% for p in receipts %}<li><a href="{% url 'sales:receipt_pdf' p.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Receipt {{ p.receipt_no }}</a> &mdash; installment #{{ p.installment.number }}, {{ p.amount|money }}</li>{% endfor %}
     {% for t in transfers %}<li><a href="{% url 'operations:transfer_letter' t.pk %}" target="_blank" style="color:var(--green);font-weight:600;">Transfer certificate {{ t.reference }}</a></li>{% endfor %}

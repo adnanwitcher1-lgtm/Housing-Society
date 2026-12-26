@@ -24,6 +24,7 @@
       <dt>CNIC document</dt><dd>{% if customer.cnic_document %}<a href="{% url 'documents:customer_file' customer.pk 'cnic' %}" target="_blank" style="color:var(--green);">View file</a>{% else %}-{% endif %}</dd>
     </dl>
     <dl class="details" style="grid-template-columns:150px 1fr;">
+      {% if customer.nominee_photo %}<dt>Nominee photo</dt><dd><img src="{% url 'documents:customer_file' customer.pk 'nominee' %}" alt="Nominee" style="width:64px;height:64px;border-radius:8px;object-fit:cover;"></dd>{% endif %}
       <dt>Nominee</dt><dd>{{ customer.nominee_name|default:"-" }}{% if customer.nominee_relation %} ({{ customer.nominee_relation }}){% endif %}</dd>
       <dt>Nominee CNIC / phone</dt><dd>{{ customer.nominee_cnic|default:"-" }} / {{ customer.nominee_phone|default:"-" }}</dd>
       <dt>Emergency contact</dt><dd>{{ customer.emergency_name|default:"-" }} {{ customer.emergency_phone }}</dd>

@@ -1,7 +1,9 @@
+import re
 from decimal import Decimal
 
 from django.db import models
 
+from sales.uploads import logo_path, validate_photo
 from .scope import ScopedManager, current_society_id
 
 
@@ -12,6 +14,8 @@ class Society(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
     rules = models.TextField(blank=True, help_text="Rules and regulations")
+    logo = models.ImageField("Logo (printed on the sales contract)", upload_to=logo_path, blank=True,
+                             validators=[validate_photo])
 
     class Meta:
         verbose_name_plural = "societies"
@@ -88,6 +92,7 @@ class Plot(models.Model):
     block = models.ForeignKey(Block, on_delete=models.PROTECT, related_name="plots")
     plot_number = models.CharField(max_length=20, help_text="e.g. A-101")
     size_marla = models.DecimalField(max_digits=6, decimal_places=2, help_text="Size in Marla (1 Kanal = 20 Marla)")
+    dimensions = models.CharField(max_length=40, blank=True, help_text="Width x length in feet, e.g. 15 x 45")
     category = models.CharField(max_length=12, choices=Category.choices, default=Category.RESIDENTIAL)
     price = models.BigIntegerField(help_text="Price in PKR")
     cost_price = models.BigIntegerField("Cost price", default=0,
@@ -117,6 +122,20 @@ class Plot(models.Model):
     @property
     def margin_percent(self):
         return round(self.margin * 100 / self.price) if self.price and self.cost_price else None
+
+    @property
+    def area_sqft(self):
+        """Square feet worked out from dimensions such as '15 x 45' or 15'4" x 45'. None if unclear."""
+        sides = re.split(r"\s*[xX×]\s*", self.dimensions.strip())
+        if len(sides) != 2:
+            return None
+        feet = []
+        for side in sides:
+            match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*'?(?:\s*-?\s*(\d+)\s*\")?", side)
+            if not match:
+                return None
+            feet.append(float(match[1]) + int(match[2] or 0) / 12)
+        return round(feet[0] * feet[1])
 
     @property
     def size_label(self) -> str:

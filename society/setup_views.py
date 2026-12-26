@@ -59,7 +59,7 @@ def _form_page(request, form, title, subtitle="", back=HOME):
 @module_required("society_manage")
 def edit_profile(request):
     society = _society()
-    form = SocietyForm(request.POST or None, instance=society)
+    form = SocietyForm(request.POST or None, request.FILES or None, instance=society)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Society profile saved.")
@@ -180,7 +180,7 @@ def society_list(request):
 def society_create(request):
     if not _owner(request.user):
         raise PermissionDenied
-    form = SocietyForm(request.POST or None)
+    form = SocietyForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         society = form.save()
         request.session[SESSION_KEY] = society.pk
@@ -195,7 +195,7 @@ def society_edit(request, pk):
     society = get_object_or_404(Society, pk=pk)
     if society not in request.societies:
         raise PermissionDenied
-    form = SocietyForm(request.POST or None, instance=society)
+    form = SocietyForm(request.POST or None, request.FILES or None, instance=society)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, f"{society.name} saved.")

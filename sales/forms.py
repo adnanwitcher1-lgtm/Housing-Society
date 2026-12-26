@@ -13,10 +13,15 @@ class CustomerForm(forms.ModelForm):
             "address": forms.Textarea(attrs={"rows": 2}),
             "cnic_document": forms.FileInput(attrs={"accept": ".pdf,.jpg,.jpeg,.png"}),
             "photo": forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png"}),
+            "nominee_photo": forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png"}),
+            "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Both photographs are printed on the sales contract. A saved photo does not have to be uploaded again.
+        for name in ("photo", "nominee_photo"):
+            self.fields[name].required = True
         for name, field in self.fields.items():
             if not isinstance(field.widget, forms.ClearableFileInput):
                 field.widget.attrs.setdefault("class", "input")
