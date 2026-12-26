@@ -12,6 +12,7 @@ from django.http import HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import PlotForm
+from .layout import drawn_map
 from .middleware import SESSION_KEY
 from .models import Block, Plot
 
@@ -153,6 +154,7 @@ def plot_map(request):
         "selected_block": block_id,
         "selected_status": status,
         "statuses": Plot.Status.choices,
+        "drawn": drawn_map(request.society),
     }
     return render(request, "society/plot_map.html", context)
 

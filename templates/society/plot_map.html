@@ -21,6 +21,8 @@
   </form>
 </div>
 
+{% if drawn %}{% include "society/_drawn_map.html" %}{% endif %}
+
 <div class="legend">
   <span><i style="background:#10b981"></i>Available for Booking</span>
   <span><i style="background:#3b82f6"></i>Booked (Installments)</span>
