@@ -37,7 +37,7 @@ class _Page:
         tx = 18 * mm + _draw_logo(pdf, 18 * mm, self.height - 24 * mm, 24 * mm, 16 * mm)
         pdf.setFillColor(colors.white)
         pdf.setFont("Helvetica-Bold", 17)
-        pdf.drawString(tx, self.height - 15 * mm, (self.society.name or "Azan Villas")[:44])
+        pdf.drawString(tx, self.height - 15 * mm, (self.society.name or "Malik Lal Din Azafi Abadi")[:44])
         pdf.setFont("Helvetica", 9.5)
         pdf.drawString(tx, self.height - 22 * mm, (self.society.address or "")[:80])
         if self.society.registration_no:

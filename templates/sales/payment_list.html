@@ -63,7 +63,7 @@
         </td>
         <td class="num" style="white-space:nowrap;">
           {% if row.verified %}
-            <a class="btn ghost" href="{% url 'sales:receipt_pdf' row.verified.pk %}" target="_blank">QR Receipt</a>
+            <a class="btn ghost" href="{% url 'sales:voucher_print' row.verified.pk %}" target="_blank">QR Receipt</a>
             {% if user|can:"payments_verify" %}
             <form method="post" action="{% url 'sales:payment_refund' row.verified.pk %}" style="display:inline;" onsubmit="return confirm('Refund this payment? The installment will become due again.');">{% csrf_token %}<button class="btn ghost" type="submit">Refund</button></form>
             {% endif %}

@@ -75,7 +75,7 @@ def _society_name(lead=None):
     from society.scope import current_society
 
     society = getattr(lead, "society", None) or current_society()
-    return society.name if society else "Azan Villas"
+    return society.name if society else "Malik Lal Din Azafi Abadi"
 
 
 def _knowledge():

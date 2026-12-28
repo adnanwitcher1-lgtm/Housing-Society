@@ -1,0 +1,2 @@
+{% load static %}<div class="letterhead"><img src="{% if logo %}{{ logo }}{% else %}{% static 'images/logo.jpg' %}{% endif %}" alt="{{ society.name }}"></div>
+<div class="letterfoot">{% if society.phone %}<div>&#9742; {{ society.phone }}</div>{% endif %}{% if society.address %}<div>&#9906; {{ society.address }}</div>{% endif %}</div>

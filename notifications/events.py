@@ -10,7 +10,7 @@ def _society(customer=None):
     from society.scope import current_society
 
     society = getattr(customer, "society", None) or current_society()
-    return society.name if society else "Azan Villas"
+    return society.name if society else "Malik Lal Din Azafi Abadi"
 
 
 def _money(amount):
@@ -42,11 +42,11 @@ def installment_reminder(inst, offset):
     plot = f"plot {b.plot.plot_number} ({b.reference})"
     if offset < 0:
         kind = Notification.Kind.REMINDER
-        body = (f"Dear {c.full_name}, a gentle reminder: installment #{inst.number} of {_money(inst.amount)} for {plot} "
+        body = (f"Dear {c.full_name}, a gentle reminder: installment #{inst.number} of {_money(inst.amount - inst.paid_amount)} for {plot} "
                 f"is due on {due}. Please pay on time to avoid a late fee of {_money(settings.LATE_FEE_FLAT)}. - {_society(c)}")
     elif offset == 0:
         kind = Notification.Kind.REMINDER
-        body = (f"Dear {c.full_name}, installment #{inst.number} of {_money(inst.amount)} for {plot} "
+        body = (f"Dear {c.full_name}, installment #{inst.number} of {_money(inst.amount - inst.paid_amount)} for {plot} "
                 f"is due today ({due}). Please pay today to avoid a late fee. - {_society(c)}")
     else:
         kind = Notification.Kind.OVERDUE

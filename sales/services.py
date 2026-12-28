@@ -140,6 +140,54 @@ def record_payment(installment: Installment, method: str, reference: str, user) 
 
 
 @transaction.atomic
+def record_recovery(booking: Booking, amount: int, method: str, reference: str, user,
+                    paid_on=None, with_late_fee: bool = False) -> list:
+    """Recovery voucher: any amount, applied to the oldest unpaid installment first.
+
+    Less than the installment leaves the rest pending; more carries on to the next installment.
+    """
+    booking = Booking.objects.select_for_update().get(pk=booking.pk)
+    today = timezone.localdate()
+    paid_on = paid_on or today
+    if booking.status != Booking.Status.CONFIRMED:
+        raise ValidationError("This booking is cancelled.")
+    if amount <= 0:
+        raise ValidationError("Enter the amount received.")
+    if method not in Payment.Method.values:
+        raise ValidationError("Choose a valid payment method.")
+    if method != Payment.Method.CASH and not reference.strip():
+        raise ValidationError("Enter the reference / transaction / cheque number.")
+    if paid_on > today:
+        raise ValidationError("The payment date cannot be in the future.")
+
+    left, payments = amount, []
+    for item in booking.installments.filter(status=Installment.Status.PENDING).order_by("number"):
+        if left <= 0:
+            break
+        waiting = item.payments.filter(status=Payment.Status.PENDING)     # cheques not cleared yet
+        open_amount = item.remaining - sum(p.amount - p.late_fee for p in waiting)
+        if open_amount <= 0:
+            continue
+        fee = item.late_fee if with_late_fee and not waiting else 0
+        take = min(left, open_amount + fee)
+        payments.append(Payment.objects.create(
+            booking=booking, installment=item, amount=take, late_fee=min(fee, take), method=method,
+            reference=reference.strip()[:80], paid_on=paid_on, received_by=user))
+        left -= take
+    if left > 0:
+        raise ValidationError(f"Only PKR {amount - left:,} is pending in the installments of this booking. "
+                              "Enter that amount or less.")
+
+    voucher_no = f"RV-{1000 + payments[0].pk}"
+    for index, payment in enumerate(payments):
+        payment.voucher_no = voucher_no
+        payment.save(update_fields=["voucher_no"])
+        if method in Payment.INSTANT_METHODS:
+            payments[index] = verify_payment(payment, user)
+    return payments
+
+
+@transaction.atomic
 def verify_payment(payment: Payment, user) -> Payment:
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
     if payment.status == Payment.Status.VERIFIED:
@@ -151,11 +199,13 @@ def verify_payment(payment: Payment, user) -> Payment:
     payment.verified_at = timezone.now()
     payment.save(update_fields=["status", "verified_by", "verified_at"])
 
-    item = payment.installment
-    item.status = Installment.Status.PAID
-    item.paid_amount = item.amount
-    item.paid_on = payment.paid_on
-    item.late_fee_charged = payment.late_fee
+    item = Installment.objects.select_for_update().get(pk=payment.installment_id)
+    item.paid_amount += payment.amount - payment.late_fee
+    item.late_fee_charged += payment.late_fee
+    if item.paid_amount >= item.amount:          # a smaller payment leaves the rest pending
+        item.status = Installment.Status.PAID
+        item.paid_on = payment.paid_on
+    payment.installment = item
     item.save(update_fields=["status", "paid_amount", "paid_on", "late_fee_charged"])
     _notify("payment_verified", payment)
     _ledger("payment_verified", payment)
@@ -185,12 +235,14 @@ def refund_payment(payment: Payment, reason: str = "") -> Payment:
     payment.refund_reason = reason[:255]
     payment.save(update_fields=["status", "refunded_at", "refund_reason"])
 
-    item = payment.installment
-    if item.booking.status == Booking.Status.CONFIRMED:
-        item.status = Installment.Status.PENDING
-    item.paid_amount = 0
-    item.paid_on = None
-    item.late_fee_charged = 0
+    item = Installment.objects.select_for_update().get(pk=payment.installment_id)
+    item.paid_amount = max(item.paid_amount - (payment.amount - payment.late_fee), 0)
+    item.late_fee_charged = max(item.late_fee_charged - payment.late_fee, 0)
+    if item.paid_amount < item.amount:
+        item.paid_on = None
+        if item.booking.status == Booking.Status.CONFIRMED:
+            item.status = Installment.Status.PENDING
+    payment.installment = item
     item.save(update_fields=["status", "paid_amount", "paid_on", "late_fee_charged"])
     _ledger("payment_refunded", payment)
     return payment

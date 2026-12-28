@@ -24,7 +24,7 @@ def build_payslip_pdf(slip) -> bytes:
     tx = 18 * mm + _draw_logo(pdf, 18 * mm, height - 24 * mm, 24 * mm, 16 * mm)
     pdf.setFillColor(colors.white)
     pdf.setFont("Helvetica-Bold", 18)
-    pdf.drawString(tx, height - 16 * mm, (society.name if society else "Azan Villas")[:44])
+    pdf.drawString(tx, height - 16 * mm, (society.name if society else "Malik Lal Din Azafi Abadi")[:44])
     pdf.setFont("Helvetica", 10)
     pdf.drawString(tx, height - 24 * mm, f"Salary slip for {slip.month_label}")
     pdf.setFont("Helvetica-Bold", 13)

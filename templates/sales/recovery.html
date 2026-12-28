@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load pkr perms %}
+{% block title %}Recovery Voucher - {{ society.name|default:'ERP' }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:980px;">
+  <h2 style="margin-top:0;">Recovery Voucher</h2>
+  <form method="get">
+    <div class="form-row">
+      <label for="find">Customer dhoondein (naam ya plot number)</label>
+      <input id="find" class="input" type="search" placeholder="Likhna shuru karein...">
+    </div>
+    <div class="form-row">
+      <label for="booking">Customer / Plot</label>
+      <select id="booking" name="booking" class="input" onchange="this.form.submit()">
+        <option value="">-- Select karein --</option>
+        {% for b in bookings %}<option value="{{ b.pk }}" {% if booking.pk == b.pk %}selected{% endif %}>{{ b.customer.full_name }} — Plot {{ b.plot.plot_number }} — {{ b.reference }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+
+  {% if booking %}
+  <div class="grid c4">
+    <div class="card kpi"><small>Total price</small><div class="num" style="font-size:20px;">{{ booking.net_price|money }}</div></div>
+    <div class="card kpi"><small>Received so far</small><div class="num" style="font-size:20px;color:var(--green);">{{ booking.total_paid|money }}</div></div>
+    <div class="card kpi"><small>Remaining balance</small><div class="num" style="font-size:20px;">{{ booking.balance|money }}</div></div>
+    <div class="card kpi"><small>Pichli qiston ka baqaya</small><div class="num" style="font-size:20px;color:var(--red);">{{ short_total|money }}</div></div>
+  </div>
+
+  {% if next_due %}
+  <h3 class="section-title">Nayi recovery</h3>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="booking" value="{{ booking.pk }}">
+    <div class="two-col">
+      <div class="form-row"><label for="amount">Amount received (PKR)</label><input id="amount" name="amount" class="input" type="number" min="1" required value="{{ request.POST.amount }}"><small class="muted">Qist se kam bhi ho sakti hai; baqi pending rahega. Zyada ho to agli qist mein jayega.</small></div>
+      <div class="form-row"><label for="paid_on">Date</label><input id="paid_on" name="paid_on" class="input" type="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required></div>
+      <div class="form-row"><label for="method">Cash / Bank</label><select id="method" name="method" class="input">{% for value, label in methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="form-row"><label for="reference">Reference / cheque no.</label><input id="reference" name="reference" class="input" maxlength="80"><small class="muted">Cash ke liye zaroorat nahi.</small></div>
+    </div>
+    {% if overdue_count %}<p><label><input type="checkbox" name="late_fee" value="1"> Late fee bhi wasool karein ({{ late_fee_total|money }})</label></p>{% endif %}
+    <button class="btn" type="submit">Save &amp; print voucher</button>
+  </form>
+  {% else %}
+  <p class="muted">Is booking ki koi qist pending nahi.
+    {% if booking.initial_paid and user|can:"payments_view" %}<a style="color:var(--green);font-weight:600;" href="{% url 'sales:booking_receipt' booking.pk %}" target="_blank">Booking receipt voucher print karein</a>{% endif %}</p>
+  {% endif %}
+
+  {% if installments %}
+  <h3 class="section-title">Payment plan</h3>
+  <div style="overflow:auto;"><table class="t">
+    <thead><tr><th>#</th><th>Due date</th><th class="num">Qist</th><th class="num">Received</th><th class="num">Baqi</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for i in installments %}<tr>
+      <td>{{ i.number }}</td><td>{{ i.due_date }}</td><td class="num">{{ i.amount|money }}</td><td class="num">{{ i.paid_amount|money }}</td>
+      <td class="num" {% if i.is_short or i.is_overdue %}style="color:var(--red);font-weight:700;"{% endif %}>{{ i.remaining|money }}</td>
+      <td><span class="chip {{ i.css_class }}">{% if i.is_short %}Kam payment{% else %}{{ i.display_status }}{% endif %}</span></td>
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  {% endif %}
+</div>
+
+<div class="card" style="margin-top:20px;max-width:980px;">
+  <h3 style="margin-top:0;">Recent recoveries</h3>
+  <table class="t">
+    <thead><tr><th>Voucher</th><th>Date</th><th>Customer</th><th>Plot</th><th>Qist</th><th class="num">Amount</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for p in recent %}<tr>
+      <td>{% if user|can:"payments_view" %}<a href="{% url 'sales:voucher_print' p.pk %}" target="_blank"><b>{{ p.voucher_label }}</b></a>{% else %}{{ p.voucher_label }}{% endif %}</td>
+      <td>{{ p.paid_on }}</td><td>{{ p.booking.customer.full_name }}</td><td>{{ p.booking.plot.plot_number }}</td><td>#{{ p.installment.number }}</td>
+      <td class="num">{{ p.amount|money }}</td><td>{{ p.get_status_display }}</td>
+    </tr>{% empty %}<tr><td colspan="7" class="muted">Abhi koi recovery nahi.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<script>
+(function () {
+  var find = document.getElementById('find'), list = document.getElementById('booking');
+  var all = Array.prototype.slice.call(list.options);
+  find.addEventListener('input', function () {
+    var q = find.value.toLowerCase();
+    list.innerHTML = '';
+    all.forEach(function (o) { if (!o.value || o.text.toLowerCase().indexOf(q) > -1) { list.appendChild(o); } });
+  });
+})();
+</script>
+{% endblock %}

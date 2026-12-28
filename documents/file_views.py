@@ -40,13 +40,15 @@ def send_file(field_file, download_name=None, attachment=False):
 @module_required("customers_view")
 def customer_file(request, pk, kind):
     customer = get_object_or_404(Customer, pk=pk)
-    files = {"cnic": customer.cnic_document, "photo": customer.photo, "nominee": customer.nominee_photo}
+    files = {"cnic": customer.cnic_document, "photo": customer.photo, "nominee": customer.nominee_photo,
+             "nominee_cnic": customer.nominee_cnic_document}
     if kind not in files:
         raise Http404
     response = send_file(files[kind])
     audit.record("view_file", obj=customer,
                  details={"cnic": "Opened the CNIC document", "photo": "Opened the photograph",
-                          "nominee": "Opened the nominee photograph"}[kind])
+                          "nominee": "Opened the nominee photograph",
+                          "nominee_cnic": "Opened the nominee CNIC document"}[kind])
     return response
 
 

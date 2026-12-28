@@ -28,6 +28,8 @@ class Customer(SocietyOwned):
     nominee_cnic = models.CharField(max_length=15, blank=True, validators=[cnic_validator])
     nominee_relation = models.CharField(max_length=60, blank=True)
     nominee_phone = models.CharField(max_length=20, blank=True)
+    nominee_cnic_document = models.FileField("Nominee CNIC document", upload_to=cnic_path, blank=True,
+                                             validators=[validate_customer_file])
     nominee_photo = models.ImageField("Nominee photograph", upload_to=photo_path, blank=True, validators=[validate_photo])
 
     emergency_name = models.CharField("Emergency contact name", max_length=150, blank=True)
@@ -162,9 +164,10 @@ class Installment(models.Model):
 
     @property
     def late_fee(self) -> int:
-        """Flat late fee (settings.LATE_FEE_FLAT) while overdue; the collected amount afterwards."""
+        """Flat late fee (settings.LATE_FEE_FLAT) while overdue, less what was already collected;
+        the collected amount afterwards."""
         if self.is_overdue:
-            return getattr(settings, "LATE_FEE_FLAT", 5000)
+            return max(getattr(settings, "LATE_FEE_FLAT", 5000) - self.late_fee_charged, 0)
         return self.late_fee_charged
 
     @property
@@ -176,6 +179,16 @@ class Installment(models.Model):
     @property
     def css_class(self) -> str:
         return self.display_status.lower()
+
+    @property
+    def remaining(self) -> int:
+        """Unpaid part of the installment itself (without late fee)."""
+        return max(self.amount - self.paid_amount, 0) if self.status == self.Status.PENDING else 0
+
+    @property
+    def is_short(self) -> bool:
+        """Partly paid: the customer gave less than the installment."""
+        return self.status == self.Status.PENDING and 0 < self.paid_amount < self.amount
 
     @property
     def amount_due(self) -> int:
@@ -209,6 +222,8 @@ class Payment(models.Model):
     reference = models.CharField("Reference / transaction / cheque no.", max_length=80, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     paid_on = models.DateField(default=timezone.localdate)
+    voucher_no = models.CharField(max_length=20, blank=True, editable=False,
+                                  help_text="Recovery voucher shared by the installments paid together")
     token = models.CharField(max_length=32, unique=True, editable=False)
 
     received_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="payments_received")
@@ -232,6 +247,10 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.receipt_no} - {self.amount}"
+
+    @property
+    def voucher_label(self) -> str:
+        return self.voucher_no or self.receipt_no
 
     @property
     def receipt_no(self) -> str:

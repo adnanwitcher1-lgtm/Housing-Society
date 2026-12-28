@@ -13,6 +13,7 @@
     </div>
     <div style="display:flex;gap:8px;">
       <a class="btn ghost" href="{% url 'sales:customer_list' %}">&larr; Customers</a>
+      {% if user|can:"customers_manage" %}<a class="btn" href="{% url 'sales:customer_update' customer.pk %}">&#9998; Edit customer</a>{% endif %}
       {% if user|can:"customers_manage" %}<form method="post" action="{% url 'sales:customer_delete' customer.pk %}" data-confirm="Delete customer {{ customer.full_name }}? This cannot be undone. Customers with bookings are protected." data-confirm-title="Delete?"><input type="hidden" name="_" value="1">{% csrf_token %}<button class="btn ghost danger-text" type="submit">Delete</button></form>{% endif %}
       {% if user|can:"bookings_manage" %}<a class="btn" href="{% url 'sales:booking_create' %}?customer={{ customer.pk }}">New booking</a>{% endif %}
     </div>
@@ -27,6 +28,7 @@
       {% if customer.nominee_photo %}<dt>Nominee photo</dt><dd><img src="{% url 'documents:customer_file' customer.pk 'nominee' %}" alt="Nominee" style="width:64px;height:64px;border-radius:8px;object-fit:cover;"></dd>{% endif %}
       <dt>Nominee</dt><dd>{{ customer.nominee_name|default:"-" }}{% if customer.nominee_relation %} ({{ customer.nominee_relation }}){% endif %}</dd>
       <dt>Nominee CNIC / phone</dt><dd>{{ customer.nominee_cnic|default:"-" }} / {{ customer.nominee_phone|default:"-" }}</dd>
+      <dt>Nominee CNIC document</dt><dd>{% if customer.nominee_cnic_document %}<a href="{% url 'documents:customer_file' customer.pk 'nominee_cnic' %}" target="_blank" style="color:var(--green);">View file</a>{% else %}-{% endif %}</dd>
       <dt>Emergency contact</dt><dd>{{ customer.emergency_name|default:"-" }} {{ customer.emergency_phone }}</dd>
     </dl>
   </div>

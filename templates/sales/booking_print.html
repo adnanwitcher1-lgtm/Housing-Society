@@ -1,76 +1,23 @@
-{% load pkr %}<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Sales Contract {{ booking.reference }}</title>
-<style>
-  :root { --top: 10mm; --bottom: 10mm; --main: #14463a; --accent: #b8862b; --tint: #eef3f0; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #16181d; color: #111; font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px;
-         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: center; padding: 12px; color: #e8e8e8; }
-  .toolbar input[type=number] { width: 64px; background: #23262d; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 4px; }
-  .toolbar button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 18px; font-weight: 700; cursor: pointer; }
-  .warn { text-align: center; color: #ffb4a8; margin: 0 0 10px; }
-  .sheet { width: 210mm; min-height: 296mm; margin: 0 auto 16px; background: #fff; padding: var(--top) 14mm var(--bottom);
-           display: flex; flex-direction: column; }
-  .letterhead { display: flex; align-items: center; justify-content: center; gap: 14px; text-align: center; margin-bottom: 8px; }
-  .letterhead img { max-height: 24mm; max-width: 45mm; }
-  .letterhead h1 { margin: 0; font-size: 22px; color: var(--main); text-transform: uppercase; letter-spacing: .5px; }
-  .no-head .letterhead { display: none; }
-  .title { background: var(--main); color: #fff; text-align: center; font-size: 17px; font-weight: 700; letter-spacing: 3px;
-           padding: 5px; border-bottom: 3px solid var(--accent); }
-  .meta { display: flex; justify-content: center; gap: 28px; font-weight: 700; padding: 6px 0; }
-  h2 { margin: 8px 0 4px; font-size: 13px; font-style: italic; text-transform: uppercase; color: var(--main);
-       background: var(--tint); border-left: 5px solid var(--accent); padding: 4px 8px; }
-  .row { display: flex; gap: 10px; align-items: flex-start; }
-  table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-  td { padding: 2.5px 8px; vertical-align: top; overflow-wrap: anywhere; }
-  td.k { width: 19%; font-weight: 700; font-style: italic; }
-  td.money { font-weight: 700; }
-  tr.final td { border-top: 1.5px solid var(--main); border-bottom: 1.5px solid var(--main); font-size: 14px; font-weight: 700; }
+{% extends "sales/print_base.html" %}
+{% load static pkr %}
+{% block title %}Sales Contract {{ booking.reference }}{% endblock %}
+{% block style %}
   .person td.k { width: 20%; }
-  .photo { flex: 0 0 26mm; width: 26mm; height: 31mm; border: 1px solid var(--main); object-fit: cover; }
+  .photo { flex: 0 0 28mm; width: 28mm; height: 34mm; border: 1px solid var(--main); object-fit: cover; }
   div.photo { display: flex; align-items: center; justify-content: center; text-align: center; color: #888; font-size: 10px; border-style: dashed; }
   .declaration { flex: 1; min-height: 12mm; }
-  .signs { display: flex; gap: 10px; margin-top: 16mm; break-inside: avoid; }
-  .signs div { flex: 1; border-top: 1.2px solid #111; padding-top: 4px; font-size: 11px; font-weight: 700; font-style: italic; }
-  .printed { text-align: right; color: #777; font-size: 9.5px; margin-top: 6px; }
   .rules { direction: rtl; text-align: right; white-space: pre-line; line-height: 2.1; font-size: 13px;
            font-family: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "Urdu Typesetting", serif; }
   .rules-title { text-align: center; font-size: 18px; margin: 0 0 8px; }
-  @page { size: A4; margin: 0; }
-  @media print {
-    body { background: none; }
-    .noprint { display: none !important; }
-    .sheet { margin: 0; }
-    .sheet + .sheet { break-before: page; }
-  }
-</style>
-</head>
-<body>
-<div class="toolbar noprint">
-  <label><input type="checkbox" id="showHead" checked> Header / logo print karein</label>
-  <label>Upar jagah <input type="number" id="top" min="0" max="120" value="10"> mm</label>
-  <label>Neeche jagah <input type="number" id="bottom" min="0" max="80" value="10"> mm</label>
-  <button onclick="window.print()">Print / Save as PDF</button>
-</div>
-{% if not buyer_photo or not nominee_photo %}
+{% endblock %}
+{% block warnings %}{% if not buyer_photo or not nominee_photo %}
 <p class="warn noprint">{% if not buyer_photo %}Buyer ki photo upload nahi hai. {% endif %}{% if not nominee_photo %}Nominee ki photo upload nahi hai. {% endif %}
   <a style="color:#fff" href="{% url 'sales:customer_update' booking.customer.pk %}">Customer edit karein</a></p>
-{% endif %}
-
+{% endif %}{% endblock %}
+{% block sheets %}
 <div class="sheet">
-  <div class="letterhead">
-    {% if logo %}<img src="{{ logo }}" alt="">{% endif %}
-    <div>
-      <h1>{{ society.name }}</h1>
-      {% if society.address %}<div>{{ society.address }}</div>{% endif %}
-      {% if society.phone %}<div>{{ society.phone }}</div>{% endif %}
-      {% if society.registration_no %}<div>Reg. No: {{ society.registration_no }}</div>{% endif %}
-    </div>
-  </div>
-
+  {% include "sales/_letterhead.html" %}
+  <div class="project">{{ society.name }}</div>
   <div class="title">SALES CONTRACT</div>
   <div class="meta">
     <span>DATED: {{ booking.booking_date|date:"d-M-y"|upper }}</span>
@@ -134,6 +81,7 @@
 
 {% if society.rules %}
 <div class="sheet">
+  {% include "sales/_letterhead.html" %}
   <h2 class="rules-title rules" style="text-align:center">قواعد و ضوابط</h2>
   <div class="rules">{{ society.rules }}</div>
   <div class="signs">
@@ -142,28 +90,4 @@
   </div>
 </div>
 {% endif %}
-
-<script>
-(function () {
-  var head = document.getElementById('showHead'), top_ = document.getElementById('top'), bottom = document.getElementById('bottom');
-  var saved = {};
-  try { saved = JSON.parse(localStorage.getItem('contractPrint')) || {}; } catch (e) {}
-  if ('head' in saved) { head.checked = saved.head; top_.value = saved.top; bottom.value = saved.bottom; }
-  function apply() {
-    document.body.classList.toggle('no-head', !head.checked);
-    document.documentElement.style.setProperty('--top', (parseInt(top_.value, 10) || 0) + 'mm');
-    document.documentElement.style.setProperty('--bottom', (parseInt(bottom.value, 10) || 0) + 'mm');
-    try { localStorage.setItem('contractPrint', JSON.stringify({head: head.checked, top: top_.value, bottom: bottom.value})); } catch (e) {}
-  }
-  head.addEventListener('change', function () {
-    // Pre-printed file paper already has its own header and footer, so leave room for them.
-    top_.value = head.checked ? 10 : 40;
-    bottom.value = head.checked ? 10 : 30;
-    apply();
-  });
-  [top_, bottom].forEach(function (el) { el.addEventListener('input', apply); });
-  apply();
-})();
-</script>
-</body>
-</html>
+{% endblock %}

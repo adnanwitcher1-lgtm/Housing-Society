@@ -13,6 +13,9 @@
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a class="btn ghost" href="{% url 'sales:booking_list' %}">&larr; Bookings</a>
+      {% if user|can:"customers_manage" %}<a class="btn ghost" href="{% url 'sales:customer_update' booking.customer.pk %}">&#9998; Edit customer</a>{% endif %}
+      {% if booking.status == 'confirmed' and installments and user|can:"payments_record" %}<a class="btn" href="{% url 'sales:recovery' %}?booking={{ booking.pk }}">+ Recovery voucher</a>{% endif %}
+      {% if booking.initial_paid and user|can:"payments_view" %}<a class="btn ghost" href="{% url 'sales:booking_receipt' booking.pk %}" target="_blank">Booking receipt voucher</a>{% endif %}
       <a class="btn ghost" href="{% url 'sales:booking_print' booking.pk %}" target="_blank">Print sales contract</a>
       <a class="btn ghost" href="{% url 'sales:installment_statement' booking.pk %}" target="_blank">Installment statement</a>
     </div>
@@ -40,7 +43,7 @@
     Booking amount {{ booking.booking_amount|money }} + down payment {{ booking.down_payment|money }} paid at confirmation.
   </p>
   <table class="t">
-    <thead><tr><th>#</th><th>Invoice</th><th>Due date</th><th class="num">Amount</th><th class="num">Late fee</th><th>Status</th><th class="num">Payment</th></tr></thead>
+    <thead><tr><th>#</th><th>Invoice</th><th>Due date</th><th class="num">Amount</th><th class="num">Received</th><th class="num">Baqi</th><th class="num">Late fee</th><th>Status</th><th class="num">Payment</th></tr></thead>
     <tbody>
     {% for i in installments %}
       <tr>
@@ -48,18 +51,19 @@
         <td>{{ i.invoice_no }}</td>
         <td>{{ i.due_date }}</td>
         <td class="num">{{ i.amount|money }}</td>
+        <td class="num">{% if i.paid_amount %}{{ i.paid_amount|money }}{% else %}-{% endif %}</td>
+        <td class="num" {% if i.is_short %}style="color:var(--red);font-weight:700;"{% endif %}>{% if i.remaining %}{{ i.remaining|money }}{% else %}-{% endif %}</td>
         <td class="num">{% if i.late_fee %}{{ i.late_fee|money }}{% else %}-{% endif %}</td>
         <td><span class="chip {{ i.css_class }}">{{ i.display_status }}</span></td>
         <td class="num">
-          {% if i.status == 'paid' %}
-            {% for p in i.payments.all %}{% if p.status == 'verified' %}<a class="btn ghost" href="{% url 'sales:receipt_pdf' p.pk %}" target="_blank">Receipt</a>{% endif %}{% endfor %}
-          {% elif i.status == 'pending' and booking.status == 'confirmed' and user|can:"payments_record" %}
+          {% for p in i.payments.all %}{% if p.status == 'verified' and user|can:"payments_view" %}<a class="btn ghost" href="{% url 'sales:voucher_print' p.pk %}" target="_blank">{{ p.voucher_label }}</a> {% endif %}{% endfor %}
+          {% if i.status == 'pending' and booking.status == 'confirmed' and user|can:"payments_record" %}
             <a class="btn" href="{% url 'sales:payment_record' i.pk %}?next={{ request.path }}">Record payment</a>
           {% endif %}
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="muted">This booking has no installments (paid in full at booking).</td></tr>
+      <tr><td colspan="9" class="muted">This booking has no installments (paid in full at booking).</td></tr>
     {% endfor %}
     </tbody>
   </table>

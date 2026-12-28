@@ -1,0 +1,86 @@
+{% load static pkr %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}{% endblock %}</title>
+<style id="pageSize">@page { size: 216mm 356mm; margin: 0; }</style>
+<style>
+  :root { --w: 216mm; --h: 355mm; --top: 42mm; --bottom: 38mm; --main: #3b2a12; --accent: #f29a1f; --tint: #fdf3e1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #16181d; color: #111; font-family: "Segoe UI", Arial, sans-serif; font-size: 13px;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: center; padding: 12px; color: #e8e8e8; }
+  .toolbar input[type=number], .toolbar select { background: #23262d; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 4px; }
+  .toolbar input[type=number] { width: 64px; }
+  .toolbar button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 18px; font-weight: 700; cursor: pointer; }
+  .warn { text-align: center; color: #ffb4a8; margin: 0 0 10px; }
+  .sheet { position: relative; width: var(--w); min-height: var(--h); margin: 0 auto 16px; background: #fff;
+           padding: var(--top) 14mm var(--bottom); display: flex; flex-direction: column; }
+  /* Header and footer are drawn only for plain paper; the printed file paper already has them. */
+  .letterhead, .letterfoot { position: absolute; left: 0; right: 0; display: none; }
+  .with-head .letterhead { display: block; top: 0; background: #fbbf10; text-align: center; padding: 3mm; }
+  .letterhead img { height: 26mm; }
+  .with-head .letterfoot { display: block; bottom: 0; border-bottom: 7mm solid #fbbf10; padding: 0 14mm 3mm; font-size: 12px; }
+  .title { background: var(--main); color: #fff; text-align: center; font-size: 18px; font-weight: 700; letter-spacing: 3px;
+           padding: 6px; border-bottom: 3px solid var(--accent); }
+  .project { text-align: center; font-weight: 800; font-size: 15px; color: var(--main); text-transform: uppercase; margin-bottom: 3px; }
+  .meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 28px; font-weight: 700; padding: 7px 0; }
+  h2 { margin: 10px 0 5px; font-size: 13px; font-style: italic; text-transform: uppercase; color: var(--main);
+       background: var(--tint); border-left: 5px solid var(--accent); padding: 4px 8px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  td, th { padding: 3px 8px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+  td.k { width: 19%; font-weight: 700; font-style: italic; }
+  td.money { font-weight: 700; }
+  .r { text-align: right; }
+  tr.final td { border-top: 1.5px solid var(--main); border-bottom: 1.5px solid var(--main); font-size: 14px; font-weight: 700; }
+  .grid td, .grid th { border: 1px solid #c9b99a; }
+  .grid th { background: var(--tint); }
+  .signs { display: flex; gap: 12px; margin-top: 18mm; break-inside: avoid; }
+  .signs div { flex: 1; border-top: 1.2px solid #111; padding-top: 4px; font-size: 11.5px; font-weight: 700; font-style: italic; }
+  .printed { text-align: right; color: #777; font-size: 9.5px; margin-top: 6px; }
+  {% block style %}{% endblock %}
+  @media print {
+    body { background: none; }
+    .noprint { display: none !important; }
+    .sheet { margin: 0; }
+    .sheet + .sheet { break-before: page; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar noprint">
+  <label>Paper <select id="paper"><option value="legal">Legal (file paper)</option><option value="a4">A4</option></select></label>
+  <label><input type="checkbox" id="showHead"> Header / footer bhi print karein (saada kaghaz)</label>
+  <label>Upar jagah <input type="number" id="top" min="0" max="120" value="42"> mm</label>
+  <label>Neeche jagah <input type="number" id="bottom" min="0" max="80" value="38"> mm</label>
+  <button onclick="window.print()">Print / Save as PDF</button>
+</div>
+{% block warnings %}{% endblock %}
+{% block sheets %}{% endblock %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var paper = $('paper'), head = $('showHead'), top_ = $('top'), bottom = $('bottom');
+  var sizes = {legal: ['216mm', '356mm', '355mm'], a4: ['210mm', '297mm', '296mm']};
+  try {
+    var saved = JSON.parse(localStorage.getItem('letterPrint'));
+    if (saved) { paper.value = saved.paper; head.checked = saved.head; top_.value = saved.top; bottom.value = saved.bottom; }
+  } catch (e) {}
+  function apply() {
+    var size = sizes[paper.value] || sizes.legal, root = document.documentElement.style;
+    $('pageSize').textContent = '@page { size: ' + size[0] + ' ' + size[1] + '; margin: 0; }';
+    root.setProperty('--w', size[0]);
+    root.setProperty('--h', size[2]);
+    root.setProperty('--top', (parseInt(top_.value, 10) || 0) + 'mm');
+    root.setProperty('--bottom', (parseInt(bottom.value, 10) || 0) + 'mm');
+    document.body.classList.toggle('with-head', head.checked);
+    try { localStorage.setItem('letterPrint', JSON.stringify({paper: paper.value, head: head.checked, top: top_.value, bottom: bottom.value})); } catch (e) {}
+  }
+  head.addEventListener('change', function () { top_.value = 42; bottom.value = head.checked ? 26 : 38; apply(); });
+  [paper, top_, bottom].forEach(function (el) { el.addEventListener('input', apply); });
+  apply();
+})();
+</script>
+</body>
+</html>

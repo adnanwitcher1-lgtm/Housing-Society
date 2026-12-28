@@ -30,6 +30,7 @@
       <div class="form-row"><label for="{{ form.nominee_cnic.id_for_label }}">{{ form.nominee_cnic.label }}</label>{{ form.nominee_cnic }}{{ form.nominee_cnic.errors }}</div>
       <div class="form-row"><label for="{{ form.nominee_relation.id_for_label }}">{{ form.nominee_relation.label }}</label>{{ form.nominee_relation }}{{ form.nominee_relation.errors }}</div>
       <div class="form-row"><label for="{{ form.nominee_phone.id_for_label }}">{{ form.nominee_phone.label }}</label>{{ form.nominee_phone }}{{ form.nominee_phone.errors }}</div>
+      <div class="form-row"><label for="{{ form.nominee_cnic_document.id_for_label }}">{{ form.nominee_cnic_document.label }}</label>{{ form.nominee_cnic_document }}{% if form.instance.nominee_cnic_document %}<small class="muted">Already uploaded. Choose a file only to replace it.</small>{% endif %}{{ form.nominee_cnic_document.errors }}</div>
       <div class="form-row"><label for="{{ form.nominee_photo.id_for_label }}">{{ form.nominee_photo.label }} *</label>{{ form.nominee_photo }}{% if form.instance.nominee_photo %}<small class="muted">Already uploaded. Choose a file only to replace it.</small>{% endif %}{{ form.nominee_photo.errors }}</div>
     </div>
 

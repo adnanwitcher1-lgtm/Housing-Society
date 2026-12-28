@@ -244,6 +244,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #f58634; outline-
   {% if user|can:"plots_view" %}<a href="{% url 'society:plot_map' %}" class="{% if name == 'plot_map' or name == 'plot_detail' or name == 'plot_create' or name == 'plot_update' %}active{% endif %}">Plots</a>{% endif %}
   {% if user|can:"customers_view" %}<a href="{% url 'sales:customer_list' %}" class="{% if 'customer' in name %}active{% endif %}">Customers</a>{% endif %}
   {% if user|can:"bookings_view" %}<a href="{% url 'sales:booking_list' %}" class="{% if 'booking' in name or 'installment' in name %}active{% endif %}">Bookings</a>{% endif %}
+  {% if user|can:"payments_record" %}<a href="{% url 'sales:recovery' %}" class="{% if name == 'recovery' or name == 'voucher_print' %}active{% endif %}">Recovery Voucher</a>{% endif %}
   {% if user|can:"payments_view" %}<a href="{% url 'sales:payment_list' %}" class="{% if 'payment' in name %}active{% endif %}">Payments</a>{% endif %}
   {% if user|can:"crm_view" %}<a href="{% url 'crm:lead_list' %}" class="{% if app == 'crm' and name != 'inbox' and name != 'chat' %}active{% endif %}">Leads</a>{% endif %}
   {% if user|can:"crm_view" %}<a href="{% url 'crm:inbox' %}" class="{% if name == 'inbox' or name == 'chat' %}active{% endif %}">WhatsApp Inbox</a>{% endif %}

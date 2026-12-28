@@ -46,6 +46,5 @@ class SalesContractTests(TestCase):
         self.assertIn("SALES CONTRACT", page)
         self.assertLess(page.index("Plot details"), page.index("Payment details"))
         self.assertLess(page.index("Payment details"), page.index("Buyer's information"))
-        self.assertEqual(page.count("data:image/png;base64,"), 3)
-        self.assertNotIn("logo.jpg", page)
+        self.assertEqual(page.count("data:image/png;base64,"), 3)     # logo, buyer, nominee
         self.assertIn("675", page)

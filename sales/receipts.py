@@ -56,7 +56,7 @@ def build_receipt_pdf(payment, verify_url: str) -> bytes:
     tx = 12 * mm + _draw_logo(pdf, 12 * mm, height - 24 * mm, 22 * mm, 15 * mm)
     pdf.setFillColor(colors.white)
     pdf.setFont("Helvetica-Bold", 15)
-    pdf.drawString(tx, height - 14 * mm, (society.name or "Azan Villas")[:40])
+    pdf.drawString(tx, height - 14 * mm, (society.name or "Malik Lal Din Azafi Abadi")[:40])
     pdf.setFont("Helvetica", 8.5)
     pdf.drawString(tx, height - 20 * mm, (society.address or "")[:70])
     pdf.drawString(tx, height - 25 * mm, f"Reg. No: {society.registration_no}" if society.registration_no else "")

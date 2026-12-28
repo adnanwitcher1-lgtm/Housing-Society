@@ -49,7 +49,7 @@ def booking_confirmed(booking):
 
 def payment_day(payment):
     """The day the money reached us: the verification day (a cheque is only money once it clears)."""
-    if payment.verified_at:
+    if payment.verified_at and payment.method not in payment.INSTANT_METHODS:
         return timezone.localtime(payment.verified_at).date()
     return payment.paid_on
 

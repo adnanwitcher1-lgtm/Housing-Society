@@ -1,0 +1,52 @@
+{% extends "sales/print_base.html" %}
+{% load pkr %}
+{% block title %}Receipt Voucher {{ number }}{% endblock %}
+{% block style %}
+  .amount { display: flex; justify-content: space-between; align-items: center; border: 2px solid var(--main); background: var(--tint);
+            padding: 10px 14px; margin-top: 12px; }
+  .amount b { font-size: 24px; }
+  .words { font-style: italic; font-weight: 700; padding: 6px 2px; }
+  .stamp { text-align: center; color: #b91c1c; border: 2px dashed #b91c1c; padding: 4px; font-weight: 800; margin-bottom: 6px; }
+  .info td.k { width: 17%; }
+{% endblock %}
+{% block sheets %}
+<div class="sheet">
+  {% include "sales/_letterhead.html" %}
+  <div class="project">{{ society.name }}</div>
+  <div class="title">RECEIPT VOUCHER</div>
+  <div class="meta"><span>VOUCHER # {{ number }}</span><span>DATED: {{ date|date:"d-M-y"|upper }}</span></div>
+  {% if stamp %}<div class="stamp">{{ stamp }}</div>{% endif %}
+
+  <table class="info">
+    <tr><td class="k">Received from:</td><td>{{ booking.customer.full_name }}</td><td class="k">CNIC:</td><td>{{ booking.customer.cnic }}</td></tr>
+    <tr><td class="k">Plot No:</td><td>{{ booking.plot.plot_number }} ({{ booking.plot.size_label }})</td><td class="k">Booking #:</td><td>{{ booking.reference }}</td></tr>
+    <tr><td class="k">Paid by:</td><td>{% if method %}{{ method }}{% else %}Cash / Bank: ____________{% endif %}</td><td class="k">Ref / Cheque:</td><td>{{ reference|default:"-" }}</td></tr>
+  </table>
+
+  <h2>Received against</h2>
+  <table class="grid">
+    <tr><th style="width:72%">Detail</th><th class="r">Amount</th></tr>
+    {% for label, value in lines %}<tr><td>{{ label }}</td><td class="r">{{ value|money }}</td></tr>{% endfor %}
+  </table>
+  <div class="amount"><span>AMOUNT RECEIVED</span><b>{{ amount|money }}</b></div>
+  <div class="words">Rupees {{ amount_words }} only.</div>
+
+  <h2>Account position (as on {% now "d-M-y" %})</h2>
+  <table class="grid">
+    <tr><th>Total price</th><th>Total received</th><th>Remaining balance</th><th>Pichli qiston ka baqaya</th></tr>
+    <tr><td><b>{{ booking.net_price|money }}</b></td><td><b>{{ booking.total_paid|money }}</b></td><td><b>{{ booking.balance|money }}</b></td><td><b>{{ short_total|money }}</b></td></tr>
+  </table>
+  {% if short_rows %}
+  <h2>Pending from earlier installments</h2>
+  <table class="grid">
+    <tr><th>Installment</th><th>Due date</th><th class="r">Amount</th><th class="r">Received</th><th class="r">Baqi</th></tr>
+    {% for i in short_rows %}<tr><td>#{{ i.number }}</td><td>{{ i.due_date|date:"d-M-y" }}</td><td class="r">{{ i.amount|money }}</td><td class="r">{{ i.paid_amount|money }}</td><td class="r"><b>{{ i.remaining|money }}</b></td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  {% if next_due %}<p>Next installment: #{{ next_due.number }}, due {{ next_due.due_date|date:"d-M-y" }}, baqi {{ next_due.remaining|money }}.</p>{% endif %}
+
+  <div style="flex:1"></div>
+  <div class="signs"><div>Received by</div><div>Authorized signature</div><div>Customer signature</div></div>
+  <div class="printed">Printed: {% now "d-M-y h:i A" %}</div>
+</div>
+{% endblock %}

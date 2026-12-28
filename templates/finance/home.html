@@ -25,6 +25,7 @@
       <span class="muted">Vouchers, general ledger, cash and bank, profit & loss and balance sheet.</span>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% if user|can:"payments_record" %}<a class="btn" href="{% url 'sales:recovery' %}">+ Recovery voucher</a>{% endif %}
       {% if can_post %}<a class="btn" href="{% url 'finance:voucher_new' %}">+ New voucher</a>{% endif %}
       <a class="btn ghost" href="{% url 'finance:entries' %}">Journal entries</a>
       <a class="btn ghost" href="{% url 'finance:ledger' %}">General ledger</a>

@@ -66,7 +66,7 @@ def build_transfer_letter_pdf(transfer) -> bytes:
     tx = 18 * mm + _draw_logo(pdf, 18 * mm, height - 28 * mm, 26 * mm, 18 * mm)
     pdf.setFillColor(colors.white)
     pdf.setFont("Helvetica-Bold", 18)
-    pdf.drawString(tx, height - 17 * mm, (society.name or "Azan Villas")[:44])
+    pdf.drawString(tx, height - 17 * mm, (society.name or "Malik Lal Din Azafi Abadi")[:44])
     pdf.setFont("Helvetica", 9.5)
     pdf.drawString(tx, height - 24 * mm, (society.address or "")[:80])
     pdf.drawString(tx, height - 30 * mm, f"Reg. No: {society.registration_no}" if society.registration_no else "")

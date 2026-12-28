@@ -27,10 +27,12 @@ class Command(BaseCommand):
         if not society:
             society = Society.objects.create(name="Malik Lal Din Azafi Abadi",
                                              address="Sultan Town, Narwala Road, Faisalabad")
-        phase = Phase._base_manager.filter(society=society).order_by("pk").first()
+        phases = Phase._base_manager.filter(society=society).order_by("pk")
+        phase = phases.filter(name__icontains="malik").first() or phases.first()
         if not phase:
             phase = Phase._base_manager.create(society=society, name="Phase 1")
-        block = Block._base_manager.filter(phase=phase, name="Sultan Town").first()
+        blocks = Block._base_manager.filter(phase=phase)
+        block = blocks.filter(name="Sultan Town").first() or blocks.filter(name__icontains="malik").first()
         if not block:
             block = Block._base_manager.create(phase=phase, name="Sultan Town")
 
@@ -42,7 +44,10 @@ class Command(BaseCommand):
                 Plot._base_manager.create(block=block, plot_number=item["n"], size_marla=size,
                                           dimensions=item["dim"], price=int(rate * size))
                 added += 1
-            elif rate and plot.status == Plot.Status.AVAILABLE:
+            elif not plot.dimensions and item["dim"] and plot.size_marla == size:
+                plot.dimensions = item["dim"]
+                plot.save(update_fields=["dimensions"])
+            if plot and rate and plot.status == Plot.Status.AVAILABLE:
                 plot.price = int(rate * plot.size_marla)
                 plot.save(update_fields=["price"])
                 priced += 1

@@ -12,6 +12,7 @@ class CustomerForm(forms.ModelForm):
         widgets = {
             "address": forms.Textarea(attrs={"rows": 2}),
             "cnic_document": forms.FileInput(attrs={"accept": ".pdf,.jpg,.jpeg,.png"}),
+            "nominee_cnic_document": forms.FileInput(attrs={"accept": ".pdf,.jpg,.jpeg,.png"}),
             "photo": forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png"}),
             "nominee_photo": forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png"}),
             "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),

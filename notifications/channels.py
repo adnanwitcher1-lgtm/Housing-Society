@@ -16,7 +16,7 @@ class NotConfigured(Exception):
 def send_email(n):
     if not n.recipient:
         raise NotConfigured("No email address")
-    send_mail(n.subject or "Azan Villas", n.body, settings.DEFAULT_FROM_EMAIL, [n.recipient], fail_silently=False)
+    send_mail(n.subject or "Malik Lal Din Azafi Abadi", n.body, settings.DEFAULT_FROM_EMAIL, [n.recipient], fail_silently=False)
 
 
 def _sms_number(recipient):

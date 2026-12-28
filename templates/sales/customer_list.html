@@ -24,7 +24,7 @@
         <td>{{ c.cnic }}</td>
         <td>{{ c.phone }}</td>
         <td class="num">{{ c.n_bookings }}</td>
-        <td class="num"><a class="btn ghost" href="{% url 'sales:customer_detail' c.pk %}">View</a></td>
+        <td class="num"><a class="btn ghost" href="{% url 'sales:customer_detail' c.pk %}">View</a>{% if user|can:"customers_manage" %} <a class="btn ghost" href="{% url 'sales:customer_update' c.pk %}">Edit</a>{% endif %}</td>
       </tr>
     {% empty %}
       <tr><td colspan="5" class="muted">No customers found.</td></tr>

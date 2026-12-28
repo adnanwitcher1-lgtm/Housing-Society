@@ -1,5 +1,6 @@
 import base64
 import io
+from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
@@ -20,7 +21,7 @@ from .forms import BookingForm, CustomerForm
 from .models import Booking, Customer, Installment, Payment
 from .receipts import build_receipt_pdf
 from .services import (
-    add_months, cancel_booking, confirm_booking, record_payment, refund_payment, reject_payment, verify_payment,
+    add_months, cancel_booking, confirm_booking, record_payment, record_recovery, refund_payment, reject_payment, verify_payment,
 )
 
 
@@ -285,6 +286,100 @@ def payment_reject(request, pk):
 @require_POST
 def payment_refund(request, pk):
     return _payment_action(request, pk, "refund", "Payment {no} refunded. The installment is due again.")
+
+
+def _number(value):
+    value = str(value).replace(",", "").strip()
+    return int(value) if value.isdigit() else 0
+
+
+@module_required("payments_record")
+def recovery_voucher(request):
+    """One page to take an installment from a customer: pick the booking, enter the money, print the voucher."""
+    bookings = Booking.objects.filter(status=Booking.Status.CONFIRMED).select_related("customer", "plot").order_by(
+        "customer__full_name")
+    chosen = request.POST.get("booking") or request.GET.get("booking", "")
+    booking = bookings.filter(pk=chosen).first() if str(chosen).isdigit() else None
+    today = timezone.localdate()
+
+    if request.method == "POST" and booking:
+        try:
+            paid_on = date.fromisoformat(request.POST.get("paid_on") or today.isoformat())
+            payments = record_recovery(
+                booking, _number(request.POST.get("amount", "")), request.POST.get("method", ""),
+                request.POST.get("reference", ""), request.user, paid_on=paid_on,
+                with_late_fee=bool(request.POST.get("late_fee")))
+        except ValueError:
+            messages.error(request, "Enter a valid payment date.")
+        except ValidationError as error:
+            messages.error(request, _first_error(error))
+        else:
+            messages.success(request, f"Recovery voucher {payments[0].voucher_no} saved.")
+            return redirect("sales:voucher_print", pk=payments[0].pk)
+
+    context = {"bookings": bookings, "booking": booking, "today": today, "methods": Payment.Method.choices,
+               "recent": Payment.objects.select_related("booking__customer", "booking__plot", "installment")[:15]}
+    if booking:
+        context.update(_booking_context(booking))
+        context["short_total"] = sum(i.remaining for i in context["installments"] if i.is_short or i.is_overdue)
+    return render(request, "sales/recovery.html", context)
+
+
+def _words(number):
+    """1250000 -> 'Twelve Lakh Fifty Thousand'."""
+    ones = ("", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
+            "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen")
+    tens = ("", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety")
+    if number < 20:
+        return ones[number]
+    if number < 100:
+        return f"{tens[number // 10]} {ones[number % 10]}".strip()
+    for size, name in ((10_000_000, "Crore"), (100_000, "Lakh"), (1000, "Thousand"), (100, "Hundred")):
+        if number >= size:
+            return f"{_words(number // size)} {name} {_words(number % size)}".strip()
+
+
+def _voucher_page(request, booking, **voucher):
+    context = _booking_context(booking)
+    society = booking.plot.block.phase.society
+    context.update(
+        voucher, society=society, logo=_image_data(society.logo), amount_words=_words(voucher["amount"]) or "Zero",
+        short_rows=[i for i in context["installments"] if i.is_short or i.is_overdue],
+    )
+    context["short_total"] = sum(i.remaining for i in context["short_rows"])
+    return render(request, "sales/voucher_print.html", context)
+
+
+@module_required("payments_view")
+def voucher_print(request, pk):
+    payment = get_object_or_404(
+        Payment.objects.select_related("booking__customer", "booking__plot__block__phase__society"), pk=pk)
+    same = payment.booking.payments.filter(voucher_no=payment.voucher_no) if payment.voucher_no \
+        else payment.booking.payments.filter(pk=payment.pk)
+    rows = list(same.select_related("installment").order_by("installment__number"))
+    statuses = {p.status for p in rows}
+    if statuses == {Payment.Status.VERIFIED}:
+        stamp = ""
+    elif Payment.Status.PENDING in statuses:
+        stamp = "PENDING VERIFICATION"
+    else:
+        stamp = "CANCELLED / REFUNDED"
+    return _voucher_page(
+        request, payment.booking, number=payment.voucher_label, date=payment.paid_on, stamp=stamp,
+        method=payment.get_method_display(), reference=payment.reference, amount=sum(p.amount for p in rows),
+        lines=[(f"Installment #{p.installment.number} (due {p.installment.due_date:%d-%b-%y})"
+                + (f", including late fee PKR {p.late_fee:,}" if p.late_fee else ""), p.amount) for p in rows])
+
+
+@module_required("payments_view")
+def booking_receipt(request, pk):
+    """Receipt voucher for the money taken at booking time (booking amount + down payment)."""
+    booking = get_object_or_404(Booking.objects.select_related("customer", "plot__block__phase__society"), pk=pk)
+    lines = [(label, value) for label, value in (("Booking amount (token)", booking.booking_amount),
+                                                 ("Down payment", booking.down_payment)) if value]
+    stamp = "BOOKING CANCELLED" if booking.status == Booking.Status.CANCELLED else ""
+    return _voucher_page(request, booking, number=f"RV-{booking.reference}", date=booking.booking_date, stamp=stamp,
+                         method="", reference="", amount=booking.initial_paid, lines=lines)
 
 
 def _verify_url(request, payment):
