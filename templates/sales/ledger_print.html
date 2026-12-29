@@ -1,0 +1,55 @@
+{% load pkr %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customer ledger - {{ customer.full_name }}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #111; margin: 30px; font-size: 13px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { margin: 0; font-size: 21px; }
+  h2 { font-size: 14px; margin: 20px 0 4px; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #3b2a12; padding-bottom: 10px; }
+  .head img { height: 56px; margin-right: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  th, td { padding: 6px 8px; border: 1px solid #ccc; text-align: left; }
+  th { background: #fdf3e1; }
+  .r { text-align: right; white-space: nowrap; }
+  tfoot td { font-weight: 700; }
+  .total { margin-top: 18px; font-size: 15px; font-weight: 700; border-top: 2px solid #3b2a12; padding-top: 8px; }
+  .noprint { margin-bottom: 16px; }
+  @media print { .noprint { display: none; } body { margin: 0; } }
+</style>
+</head>
+<body>
+<div class="noprint"><button onclick="window.print()">Print / Save as PDF</button></div>
+<div class="head">
+  <div style="display:flex;align-items:center;">
+    {% if logo %}<img src="{{ logo }}" alt="">{% endif %}
+    <div><h1>{{ society.name }}</h1><div>Customer ledger as of {{ today|date:"d-M-Y" }}</div></div>
+  </div>
+  <div class="r"><b>{{ customer.full_name }}</b><br>CNIC {{ customer.cnic }}<br>{{ customer.phone }}</div>
+</div>
+
+{% for s in sections %}
+  <h2>{{ s.booking.reference }} &bull; Plot {{ s.booking.plot.plot_number }} ({{ s.booking.plot.size_label }}) &bull; Price {{ s.booking.net_price|money }}{% if s.cancelled %} &bull; CANCELLED{% endif %}</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Voucher</th><th>Detail</th><th class="r">Received</th><th class="r">Late fee</th><th class="r">Balance</th></tr></thead>
+    <tbody>
+    {% for r in s.rows %}
+      <tr><td>{{ r.date|date:"d-M-y" }}</td><td>{{ r.voucher }}</td><td>{{ r.text }}</td>
+          <td class="r">{{ r.amount|money }}</td><td class="r">{% if r.fee %}{{ r.fee|money }}{% else %}-{% endif %}</td><td class="r">{{ r.balance|money }}</td></tr>
+    {% empty %}
+      <tr><td colspan="6">No money received yet.</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="3">Received {{ s.booking.paid_percent }}%</td><td class="r">{{ s.booking.total_paid|money }}</td><td></td>
+      <td class="r">{% if s.cancelled %}-{% else %}{{ s.booking.balance|money }}{% endif %}</td></tr></tfoot>
+  </table>
+  {% for p in s.waiting %}<div>Clear hona baqi: {{ p.amount|money }} ({{ p.get_method_display }}, {{ p.paid_on|date:"d-M-y" }}) &mdash; total mein shamil nahi.</div>{% endfor %}
+{% empty %}
+  <p>Is customer ki koi booking nahi hai.</p>
+{% endfor %}
+
+<div class="total">Total price {{ totals.price|money }} &nbsp;|&nbsp; Received {{ totals.paid|money }} &nbsp;|&nbsp; Baqi {{ totals.balance|money }}</div>
+</body>
+</html>

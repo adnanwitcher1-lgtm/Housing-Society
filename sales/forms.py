@@ -3,6 +3,7 @@ from django import forms
 from society.models import Plot
 
 from .models import Booking, Customer
+from .services import clean_note_number
 
 
 class CustomerForm(forms.ModelForm):
@@ -33,9 +34,12 @@ class BookingForm(forms.ModelForm):
         model = Booking
         fields = [
             "customer", "plot", "booking_date", "total_price", "discount", "booking_amount",
-            "down_payment", "plan_type", "interval_months", "num_installments", "first_due_date", "notes",
+            "down_payment", "plan_type", "interval_months", "num_installments", "first_due_date", "note_number", "notes",
         ]
         widgets = {"notes": forms.Textarea(attrs={"rows": 2})}
+
+    def clean_note_number(self):
+        return clean_note_number(self.cleaned_data.get("note_number"), self.instance.pk)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

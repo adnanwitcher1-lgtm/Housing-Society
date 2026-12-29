@@ -38,4 +38,19 @@
     <button class="btn ghost" type="submit">Reset to default</button>
   </form>
 </div>
+
+<div class="card" style="margin-top:20px;">
+  <h3 style="margin-top:0;">Plot number badalne ki ijazat</h3>
+  <p class="muted">Sirf tick kiye hue users kisi booking ka plot badal sakte hain. Super Admin hamesha kar sakta hai.</p>
+  <form method="post" action="{% url 'accounts:plot_change_users' %}">
+    {% csrf_token %}
+    {% for u in plot_users %}
+      <label style="display:block;margin:6px 0;"><input type="checkbox" name="users" value="{{ u.pk }}" {% if u.can_change_plot %}checked{% endif %}>
+        {{ u.get_full_name|default:u.username }} <span class="muted">({{ u.get_role_display }})</span></label>
+    {% empty %}
+      <p class="muted">Abhi koi aur staff user nahi hai.</p>
+    {% endfor %}
+    <button class="btn" type="submit" style="margin-top:8px;">Save ijazat</button>
+  </form>
+</div>
 {% endblock %}

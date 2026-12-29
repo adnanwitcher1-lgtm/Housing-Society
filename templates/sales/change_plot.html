@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load pkr %}
+{% block title %}Change plot {{ booking.reference }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;">
+  <div class="toolbar">
+    <h2 style="margin:0;">Change plot &mdash; {{ booking.reference }}</h2>
+    <a class="btn ghost" href="{% url 'sales:booking_detail' booking.pk %}">&larr; Back</a>
+  </div>
+  <p><b>{{ booking.customer.full_name }}</b> &bull; abhi ka plot <b>{{ booking.plot.plot_number }}</b> ({{ booking.plot.block.name }}, {{ booking.plot.size_label }})
+     <br>Price {{ booking.net_price|money }} &bull; received {{ booking.total_paid|money }}</p>
+  <p class="muted">Customer, raqam, payments aur vouchers wahi rahenge. Purana plot dobara available ho jayega.
+     Is booking ke purane allotment letter / agreement cancel ho jayenge, naye issue karein.</p>
+  <form method="post" onsubmit="return confirm('Plot number badal dein?');">
+    {% csrf_token %}
+    <div class="form-row"><label for="plot">Naya plot (sirf available)</label>
+      <select class="input" id="plot" name="plot" required>
+        <option value="">-- plot chunein --</option>
+        {% for p in plots %}<option value="{{ p.pk }}" {% if chosen == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.plot_number }} &mdash; {{ p.block.name }} ({{ p.size_label }})</option>{% endfor %}
+      </select></div>
+    <div class="form-row"><label for="reason">Wajah</label>
+      <input class="input" id="reason" name="reason" maxlength="200" required value="{{ reason }}" placeholder="Customer ne doosra plot manga"></div>
+    <button class="btn" type="submit">Plot badlein</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,11 +1,13 @@
 import calendar
 import logging
+import re
 from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from audit import services as audit
 from society.models import Plot
 
 from .models import Booking, Installment, Payment
@@ -35,15 +37,98 @@ def _ledger(event, obj):
         log.exception("Could not post %s to the ledger", event)
 
 
-def _revoke_documents(booking):
-    """A cancelled booking's letters and certificates must stop verifying as valid."""
+def _revoke_documents(booking, reason="Booking cancelled"):
+    """Old letters and certificates must stop verifying as valid."""
     try:
         from documents import services as documents
 
         with transaction.atomic():
-            documents.revoke_for_booking(booking, "Booking cancelled")
+            documents.revoke_for_booking(booking, reason)
     except Exception:
-        log.exception("Could not revoke the documents of a cancelled booking")
+        log.exception("Could not revoke the documents of booking %s", booking.pk)
+
+
+def sync_plot_status(booking):
+    """Fully paid = the plot is Sold; money still pending (also after a refund) = Booked."""
+    if booking.status != Booking.Status.CONFIRMED:
+        return
+    plot = Plot._base_manager.get(pk=booking.plot_id)
+    wanted = Plot.Status.SOLD if booking.balance <= 0 else Plot.Status.BOOKED
+    if plot.status in (Plot.Status.BOOKED, Plot.Status.SOLD) and plot.status != wanted:
+        plot.status = wanted
+        plot.save(update_fields=["status"])
+    cached = booking._state.fields_cache.get("plot")
+    if cached is not None:
+        cached.status = plot.status
+
+
+def clean_note_number(value, booking_pk=None) -> str:
+    """Tidy a currency note serial and make sure no other file carries it."""
+    value = "".join((value or "").split()).upper()
+    if not value:
+        return ""
+    if not re.fullmatch(r"[A-Z0-9/-]{4,20}", value):
+        raise ValidationError("Note number mein sirf huroof aur hindse likhein, jaise CLN5652212.")
+    other = Booking._base_manager.filter(note_number=value).exclude(pk=booking_pk).first()
+    if other:
+        raise ValidationError(f"Ye note number pehle se {other.reference} par laga hua hai.")
+    return value
+
+
+@transaction.atomic
+def change_plot(booking: Booking, new_plot_id: int, reason: str, user) -> Booking:
+    """Move a booking to another plot. Customer, price, payments and vouchers stay as they are."""
+    if not user.may_change_plot:
+        raise ValidationError("Aap ko plot badalne ki ijazat nahi hai.")
+    reason = " ".join((reason or "").split())[:200]
+    if not reason:
+        raise ValidationError("Plot badalne ki wajah likhein.")
+    booking = Booking.objects.select_for_update().get(pk=booking.pk)
+    if booking.status != Booking.Status.CONFIRMED:
+        raise ValidationError("This booking is cancelled.")
+    plots = Plot.objects.select_for_update().select_related("block__phase")
+    old = plots.get(pk=booking.plot_id)
+    new = plots.filter(pk=new_plot_id).first()
+    if new is None or new.pk == old.pk or new.block.phase.society_id != old.block.phase.society_id:
+        raise ValidationError("Naya plot chunein.")
+    if new.status != Plot.Status.AVAILABLE:
+        raise ValidationError(f"Plot {new.plot_number} available nahi hai.")
+    if booking.possession_requests.exclude(status="rejected").exists():
+        raise ValidationError("Is booking par possession request hai, is liye plot nahi badal sakte.")
+    if booking.transfers.exclude(status="rejected").exists():
+        raise ValidationError("Is booking par transfer request hai, is liye plot nahi badal sakte.")
+    if old.maintenance_bills.filter(customer=booking.customer).exclude(status="waived").exists():
+        raise ValidationError("Purane plot par maintenance bill bane hue hain, pehle unhein waive karein.")
+
+    old.status, old.owner_name = Plot.Status.AVAILABLE, ""
+    old.save(update_fields=["status", "owner_name"])
+    new.status, new.owner_name = Plot.Status.BOOKED, booking.customer.full_name
+    new.save(update_fields=["status", "owner_name"])
+    booking.plot = new
+    booking.save(update_fields=["plot"])
+    sync_plot_status(booking)
+    _rename_plot_in_ledger(booking, old.plot_number, new.plot_number)
+    _revoke_documents(booking, "Plot changed")
+    audit.record(
+        "update", user=user, obj=booking,
+        details=f"Plot changed from {old.plot_number} ({old.block.name}) to {new.plot_number} ({new.block.name}). Reason: {reason}",
+        changes=[{"field": "plot", "old": f"{old.plot_number} ({old.block.name})", "new": f"{new.plot_number} ({new.block.name})"}])
+    return booking
+
+
+def _rename_plot_in_ledger(booking, old_number, new_number):
+    """Only the wording of the entries changes, never an amount. Closed months are left as they were."""
+    from finance.models import JournalEntry
+
+    keys = [f"booking:{booking.pk}"] + [f"payment:{pk}" for pk in booking.payments.values_list("pk", flat=True)]
+    ending = f"plot {old_number}"
+    for entry in JournalEntry._base_manager.filter(source_key__in=keys):
+        if entry.memo.endswith(ending):
+            entry.memo = f"{entry.memo[:-len(ending)]}plot {new_number}"
+            try:
+                entry.save(update_fields=["memo"])
+            except ValidationError:
+                log.info("Entry %s is in a closed month; memo left unchanged", entry.pk)
 
 
 def add_months(d: date, months: int) -> date:
@@ -86,6 +171,7 @@ def confirm_booking(booking: Booking) -> Booking:
     plot.owner_name = booking.customer.full_name
     plot.save(update_fields=["status", "owner_name"])
     build_schedule(booking)
+    sync_plot_status(booking)
     _notify("booking_confirmed", booking)
     _ledger("booking_confirmed", booking)
     return booking
@@ -207,6 +293,7 @@ def verify_payment(payment: Payment, user) -> Payment:
         item.paid_on = payment.paid_on
     payment.installment = item
     item.save(update_fields=["status", "paid_amount", "paid_on", "late_fee_charged"])
+    sync_plot_status(payment.booking)
     _notify("payment_verified", payment)
     _ledger("payment_verified", payment)
     return payment
@@ -244,6 +331,7 @@ def refund_payment(payment: Payment, reason: str = "") -> Payment:
             item.status = Installment.Status.PENDING
     payment.installment = item
     item.save(update_fields=["status", "paid_amount", "paid_on", "late_fee_charged"])
+    sync_plot_status(payment.booking)
     _ledger("payment_refunded", payment)
     return payment
 

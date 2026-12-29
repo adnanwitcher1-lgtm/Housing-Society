@@ -34,6 +34,7 @@
       <div class="form-row"><label for="{{ form.num_installments.id_for_label }}">{{ form.num_installments.label }}</label>{{ form.num_installments }}{{ form.num_installments.errors }}</div>
       <div class="form-row"><label for="{{ form.first_due_date.id_for_label }}">{{ form.first_due_date.label }}</label>{{ form.first_due_date }}{{ form.first_due_date.errors }}</div>
     </div>
+    <div class="form-row"><label for="{{ form.note_number.id_for_label }}">{{ form.note_number.label }}</label>{{ form.note_number }}<small class="muted">{{ form.note_number.help_text }}</small>{{ form.note_number.errors }}</div>
     <div class="form-row"><label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>{{ form.notes }}</div>
 
     <button class="btn" type="submit">Confirm booking</button>

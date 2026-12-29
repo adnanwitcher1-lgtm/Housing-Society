@@ -84,6 +84,9 @@ class Booking(models.Model):
     cancel_reason = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    note_number = models.CharField(
+        "Currency note number (CODE #)", max_length=20, blank=True,
+        help_text="Serial number of the currency note attached to this file, e.g. CLN5652212")
     objects = ScopedManager("plot__block__phase__society")
 
     class Meta:

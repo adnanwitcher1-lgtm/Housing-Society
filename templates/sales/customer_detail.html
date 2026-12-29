@@ -13,6 +13,7 @@
     </div>
     <div style="display:flex;gap:8px;">
       <a class="btn ghost" href="{% url 'sales:customer_list' %}">&larr; Customers</a>
+      {% if user|can:"payments_view" %}<a class="btn ghost" href="{% url 'sales:customer_ledger' customer.pk %}" target="_blank">Customer ledger</a>{% endif %}
       {% if user|can:"customers_manage" %}<a class="btn" href="{% url 'sales:customer_update' customer.pk %}">&#9998; Edit customer</a>{% endif %}
       {% if user|can:"customers_manage" %}<form method="post" action="{% url 'sales:customer_delete' customer.pk %}" data-confirm="Delete customer {{ customer.full_name }}? This cannot be undone. Customers with bookings are protected." data-confirm-title="Delete?"><input type="hidden" name="_" value="1">{% csrf_token %}<button class="btn ghost danger-text" type="submit">Delete</button></form>{% endif %}
       {% if user|can:"bookings_manage" %}<a class="btn" href="{% url 'sales:booking_create' %}?customer={{ customer.pk }}">New booking</a>{% endif %}

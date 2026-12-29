@@ -21,7 +21,8 @@ from .forms import BookingForm, CustomerForm
 from .models import Booking, Customer, Installment, Payment
 from .receipts import build_receipt_pdf
 from .services import (
-    add_months, cancel_booking, confirm_booking, record_payment, record_recovery, refund_payment, reject_payment, verify_payment,
+    add_months, cancel_booking, change_plot, clean_note_number, confirm_booking, record_payment, record_recovery, refund_payment,
+    reject_payment, verify_payment,
 )
 
 
@@ -81,6 +82,7 @@ def booking_list(request):
     if query:
         bookings = bookings.filter(
             Q(customer__full_name__icontains=query) | Q(plot__plot_number__icontains=query) | Q(customer__cnic__icontains=query)
+            | Q(note_number__icontains=query)
         )
     if status in Booking.Status.values:
         bookings = bookings.filter(status=status)
@@ -144,6 +146,79 @@ def booking_cancel(request, pk):
         cancel_booking(booking, request.POST.get("reason", "").strip())
         messages.success(request, f"Booking {booking.reference} cancelled and plot {booking.plot.plot_number} is available again.")
     return redirect("sales:booking_detail", pk=booking.pk)
+
+
+@module_required("bookings_view")
+def booking_change_plot(request, pk):
+    booking = get_object_or_404(Booking.objects.select_related("customer", "plot__block__phase"), pk=pk)
+    if not request.user.may_change_plot:
+        raise PermissionDenied
+    if booking.status != Booking.Status.CONFIRMED:
+        messages.error(request, "This booking is cancelled.")
+        return redirect("sales:booking_detail", pk=booking.pk)
+    if request.method == "POST":
+        new_plot = request.POST.get("plot", "")
+        try:
+            booking = change_plot(booking, int(new_plot) if new_plot.isdigit() else 0,
+                                  request.POST.get("reason", ""), request.user)
+        except ValidationError as error:
+            messages.error(request, _first_error(error))
+        else:
+            messages.success(request, f"{booking.reference} ab plot {booking.plot.plot_number} par hai. Sales contract dobara print karein.")
+            return redirect("sales:booking_detail", pk=booking.pk)
+    plots = (Plot.objects.filter(status=Plot.Status.AVAILABLE,
+                                 block__phase__society_id=booking.plot.block.phase.society_id)
+             .select_related("block__phase"))
+    plots = sorted(plots, key=lambda p: (p.block.name, len(p.plot_number), p.plot_number))
+    return render(request, "sales/change_plot.html", {
+        "booking": booking, "plots": plots, "chosen": request.POST.get("plot", ""), "reason": request.POST.get("reason", "")})
+
+
+@module_required("bookings_manage")
+@require_POST
+def booking_note_number(request, pk):
+    booking = get_object_or_404(Booking, pk=pk)
+    try:
+        booking.note_number = clean_note_number(request.POST.get("note_number", ""), booking.pk)
+    except ValidationError as error:
+        messages.error(request, _first_error(error))
+    else:
+        booking.save(update_fields=["note_number"])
+        messages.success(request, "Note number save ho gaya.")
+    return redirect("sales:booking_detail", pk=booking.pk)
+
+
+@module_required("payments_view")
+def customer_ledger(request, pk):
+    """Every rupee received from one customer, booking by booking, with the running balance."""
+    customer = get_object_or_404(Customer, pk=pk)
+    bookings = customer.bookings.select_related("plot__block__phase__society").order_by("booking_date", "pk")
+    wanted = request.GET.get("booking", "")
+    if wanted.isdigit():
+        bookings = bookings.filter(pk=wanted)
+    sections, totals = [], {"price": 0, "paid": 0, "balance": 0}
+    for booking in bookings:
+        balance, rows = booking.net_price, []
+        entries = [(booking.booking_date, f"RV-{booking.reference}", label, value, 0)
+                   for label, value in (("Booking amount (token)", booking.booking_amount),
+                                        ("Down payment", booking.down_payment)) if value]
+        payments = booking.payments.filter(status=Payment.Status.VERIFIED).select_related("installment").order_by("paid_on", "pk")
+        entries += [(p.paid_on, p.voucher_label, f"Installment #{p.installment.number} ({p.get_method_display()})",
+                     p.amount - p.late_fee, p.late_fee) for p in payments]
+        for day, voucher, text, amount, fee in entries:
+            balance -= amount
+            rows.append({"date": day, "voucher": voucher, "text": text, "amount": amount, "fee": fee, "balance": balance})
+        cancelled = booking.status == Booking.Status.CANCELLED
+        sections.append({"booking": booking, "rows": rows, "cancelled": cancelled,
+                         "waiting": booking.payments.filter(status=Payment.Status.PENDING)})
+        if not cancelled:
+            totals["price"] += booking.net_price
+            totals["paid"] += booking.total_paid
+            totals["balance"] += booking.balance
+    society = sections[0]["booking"].plot.block.phase.society if sections else customer.society
+    return render(request, "sales/ledger_print.html", {
+        "customer": customer, "sections": sections, "totals": totals, "society": society,
+        "logo": _image_data(society.logo) if society else "", "today": timezone.localdate()})
 
 
 def _image_data(field_file):

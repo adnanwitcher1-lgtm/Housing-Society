@@ -16,6 +16,8 @@
       {% if user|can:"customers_manage" %}<a class="btn ghost" href="{% url 'sales:customer_update' booking.customer.pk %}">&#9998; Edit customer</a>{% endif %}
       {% if booking.status == 'confirmed' and installments and user|can:"payments_record" %}<a class="btn" href="{% url 'sales:recovery' %}?booking={{ booking.pk }}">+ Recovery voucher</a>{% endif %}
       {% if booking.initial_paid and user|can:"payments_view" %}<a class="btn ghost" href="{% url 'sales:booking_receipt' booking.pk %}" target="_blank">Booking receipt voucher</a>{% endif %}
+      {% if booking.status == 'confirmed' and user.may_change_plot %}<a class="btn ghost" href="{% url 'sales:booking_change_plot' booking.pk %}">&#8646; Change plot number</a>{% endif %}
+      {% if user|can:"payments_view" %}<a class="btn ghost" href="{% url 'sales:customer_ledger' booking.customer.pk %}?booking={{ booking.pk }}" target="_blank">Ledger</a>{% endif %}
       <a class="btn ghost" href="{% url 'sales:booking_print' booking.pk %}" target="_blank">Print sales contract</a>
       <a class="btn ghost" href="{% url 'sales:installment_statement' booking.pk %}" target="_blank">Installment statement</a>
     </div>
@@ -33,6 +35,14 @@
     </div>
   </div>
   <div class="progress"><span style="width:{{ booking.paid_percent }}%"></span></div>
+  {% if booking.status == 'confirmed' and user|can:"bookings_manage" %}
+  <form method="post" action="{% url 'sales:booking_note_number' booking.pk %}" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+    {% csrf_token %}
+    <label for="note_number" style="font-weight:600;">Currency note number (CODE #)</label>
+    <input class="input" id="note_number" name="note_number" maxlength="24" value="{{ booking.note_number }}" placeholder="CLN5652212" style="max-width:220px;">
+    <button class="btn" type="submit">Save</button>
+  </form>
+  {% elif booking.note_number %}<p class="muted">CODE # {{ booking.note_number }}</p>{% endif %}
   {% if overdue_count %}<p style="color:var(--red);font-weight:600;margin:8px 0 0;">{{ overdue_count }} installment(s) overdue &mdash; late fees so far: {{ late_fee_total|money }}</p>{% endif %}
   {% if booking.status == 'cancelled' %}<p class="muted">Cancelled {{ booking.cancelled_at|date:"d M Y" }}{% if booking.cancel_reason %}: {{ booking.cancel_reason }}{% endif %}</p>{% endif %}
 </div>

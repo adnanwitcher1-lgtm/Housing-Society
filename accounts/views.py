@@ -3,6 +3,8 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from audit import services as audit
+
 from .models import RolePermission, User
 from .permissions import (ACTION_LABELS, ACTIONS, EDITABLE_ROLES, MODULES, default_actions, role_overrides)
 
@@ -22,6 +24,28 @@ def _role(value):
     return value if value in EDITABLE_ROLES else EDITABLE_ROLES[0]
 
 
+def _plot_change_candidates():
+    """Staff who can be given the plot change right (Super Admins always have it, residents never)."""
+    return (User.objects.filter(is_active=True, is_superuser=False)
+            .exclude(role__in=[User.Role.SUPER_ADMIN, User.Role.RESIDENT]).order_by("role", "username"))
+
+
+@require_POST
+def plot_change_users(request):
+    denied = _super_only(request)
+    if denied:
+        return denied
+    chosen = {value for value in request.POST.getlist("users") if value.isdigit()}
+    for user in _plot_change_candidates():
+        allowed = str(user.pk) in chosen
+        if user.can_change_plot != allowed:
+            user.can_change_plot = allowed
+            user.save(update_fields=["can_change_plot"])
+            audit.record("update", obj=user, details="Plot change right " + ("given" if allowed else "removed"))
+    messages.success(request, "Plot badalne ki ijazat save ho gayi.")
+    return redirect("accounts:permissions")
+
+
 def permission_editor(request):
     denied = _super_only(request)
     if denied:
@@ -36,7 +60,8 @@ def permission_editor(request):
     return render(request, "accounts/permissions.html", {
         "role": role, "role_label": dict(User.Role.choices)[role],
         "roles": [(r, dict(User.Role.choices)[r]) for r in EDITABLE_ROLES],
-        "rows": rows, "actions": [(a, ACTION_LABELS[a]) for a in ACTIONS]})
+        "rows": rows, "actions": [(a, ACTION_LABELS[a]) for a in ACTIONS],
+        "plot_users": _plot_change_candidates()})
 
 
 @require_POST

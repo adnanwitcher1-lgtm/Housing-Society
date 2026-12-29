@@ -23,6 +23,9 @@ class User(AbstractUser):
     societies = models.ManyToManyField(
         "society.Society", blank=True, related_name="staff_users",
         help_text="Societies this user may work in. Leave empty to allow every society.")
+    can_change_plot = models.BooleanField(
+        "May change the plot of a booking", default=False,
+        help_text="Given to one or two trusted people. Super Admin can always do it.")
 
     def accessible_societies(self):
         """Societies this user may switch to (everyone with no assignment, and admins, get all of them)."""
@@ -36,6 +39,10 @@ class User(AbstractUser):
     @property
     def is_all_powerful(self) -> bool:
         return self.is_superuser or self.role == self.Role.SUPER_ADMIN
+
+    @property
+    def may_change_plot(self) -> bool:
+        return self.is_all_powerful or self.can_change_plot
 
     def _actions(self, module: str) -> set:
         """Actions this user may take in a module: the saved override for the role, else the built-in default."""
